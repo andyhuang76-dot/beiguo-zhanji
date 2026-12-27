@@ -233,10 +233,17 @@ function plan(u, e, only) { // 點敵人時自動挑：站哪裡、用哪一招
     for (const s of only ? [only] : TYPES[u.t].skills) { if (!SKILLS[s].mult || u.ap - mv < costOf(s) || !canHit(g, s, e)) continue; const d = dmg(g, e, s).n, v = Math.min(d, e.hp) + (SKILLS[s].up && e.st === 'ok' && d < e.hp ? 7 : 0) - mv + 8 * Math.floor((u.ap - mv - costOf(s)) / RULE.cost); if (!b || v > b.v) b = { v, x, y, s, e, mv, P, d }; } }
   return b;
 }
+const coopDemoDone = () => {
+  if (typeof done === 'function' && done().includes(0)) return true;
+  try { return localStorage.getItem('bgzj.demo.coop') === '1'; } catch { return true; }
+};
+const markCoopDemoDone = () => { try { localStorage.setItem('bgzj.demo.coop', '1'); } catch {} };
+const canFreeCoopDemo = () => !!(G && G.stage === 0 && !G.coop && !coopDemoDone());
 const teamDmg = t => mates().map(u => dmg(u, t, 'team').n);
-function helper(a, t) { // 協同支援：同樣打得到這個敵人的隊友
-  if (!G.coop || a.t === 'nuan' || G.fg < 1 || t.hp <= 0) return null; let b = null;
-  for (const u of mates()) if (u !== a && !(G.nx && (G.nx.mute || []).includes(u.t))) for (const s of TYPES[u.t].skills) if (SKILLS[s].mult && !SKILLS[s].push && canHit(u, s, t)) { const v = dmg(u, t, s).n + (s === 'launch' && t.st === 'ok' ? 4 : 0); if (!b || v > b.v) b = { u, s, v }; }
+function helper(a, t) { // 協同支援：同樣打得到這個敵人的隊友（第 1 關新手教學首次免費 1 次示範，不扣協同格）
+  const freeDemo = canFreeCoopDemo();
+  if ((!G.coop && !freeDemo) || a.t === 'nuan' || (!freeDemo && G.fg < 1) || t.hp <= 0) return null; let b = null;
+  for (const u of mates()) if (u !== a && !(G.nx && (G.nx.mute || []).includes(u.t))) for (const s of TYPES[u.t].skills) if (SKILLS[s].mult && !SKILLS[s].push && canHit(u, s, t)) { const v = dmg(u, t, s).n + (s === 'launch' && t.st === 'ok' ? 4 : 0); if (!b || v > b.v) b = { u, s, v, demo: freeDemo }; }
   return b;
 }
 const gain = n => { G.fg = Math.min(RULE.fg, G.fg + n); };
@@ -345,7 +352,20 @@ async function attack(a, t0, s, free) {
   if (k.delay && t.hp > 0) { if (t.off) pop(t, '已經改過一次', { z: 130, s: 20 }); else { t.late = 1; pop(t, '改期！', { z: 160, s: 30, st: 1, d: 1300 }); } }
   if (k.guard) a.shield = 1;
   await wait(230); ui();
-  if (a.side === 'p' && !free) { const h = helper(a, t); if (h) { G.fg--; pop(h.u, '支援！', { z: 160, s: 26, st: 1, d: 900 }); ui(); await wait(260); await attack(h.u, t, h.s, true); } }
+  if (a.side === 'p' && !free) {
+    const h = helper(a, t);
+    if (h) {
+      if (h.demo) {
+        markCoopDemoDone();
+        pop(h.u, '免費示範支援！', { z: 160, s: 24, st: 1, d: 1100 }); ui(); await wait(260);
+        await attack(h.u, t, h.s, true);
+        showHint('協同示範完成（本次免費）！之後可點右下的「支援：關」開啟，每次耗 1 協同格', 5500);
+      } else {
+        G.fg--; pop(h.u, '支援！', { z: 160, s: 26, st: 1, d: 900 }); ui(); await wait(260);
+        await attack(h.u, t, h.s, true);
+      }
+    }
+  }
   if (!free) await showUps();
 }
 async function land(u) { // 輪到自己時，浮空的會落地
@@ -362,7 +382,7 @@ const checkEnd = () => {
 /* ========== 回合流程 ========== */
 function round() { G.queue = order(); for (const u of G.units) { u.done = 0; u.extra = 0; } }
 async function next() { // 換下一位，直到輪到玩家操控的人
-  busy = true; sel = mode = undo = quick = null; G.link = G.actor = null;
+  busy = true; sel = mode = undo = quick = tgt = null; G.link = G.actor = null;
   try {
     for (;;) {
       if (want) return redo();
@@ -1144,6 +1164,16 @@ function ambient(now) { // 光斑浮塵與幾張飄紙；上限 26 個，玩家�
     if (m.paper) { cx.save(); cx.translate(x, y); cx.rotate(Math.sin(t * .8 + m.p) * .9); cx.scale(1, .35 + .6 * Math.abs(Math.cos(t * .9 + m.p))); cx.fillStyle = 'rgba(232,237,242,.3)'; cx.fillRect(-7, -9, 14, 18); cx.restore(); }
     else { cx.fillStyle = `rgba(255,222,168,${.12 + .2 * (.5 + .5 * Math.sin(t * 1.3 + m.p))})`; cx.beginPath(); cx.arc(x, y, m.s, 0, 7); cx.fill(); } }
 }
+function drawTargetOverlay(now) {
+  if (!sel || busy || !tgt || !G || G.over) return;
+  if (mode !== 'revive' && tgt.hp <= 0) return;
+  const base = zOf(tgt), [X, Y] = scr(tgt.rx, tgt.ry, base);
+  const pulse = calm ? .85 : .6 + .4 * Math.sin(now / 180), R = (tgt.boss ? 36 : 29) + 3 * pulse;
+  cx.save();
+  cx.strokeStyle = 'rgba(20,24,32,.85)'; cx.lineWidth = 6; cx.beginPath(); cx.ellipse(X, Y, R, R * TH / TW, 0, 0, 7); cx.stroke();
+  cx.strokeStyle = `rgba(255,204,72,${.75 + .25 * pulse})`; cx.lineWidth = 3; cx.beginPath(); cx.ellipse(X, Y, R, R * TH / TW, 0, 0, 7); cx.stroke();
+  cx.restore();
+}
 function render(now, force) {
   if (!G || !vw || !$('ttl').hidden || !$('map').hidden || document.hidden || !$('vid').hidden) return; // 標題、選關頁、影片或背景分頁時不畫，手機比較不燙
   if (want3) { const k = .2; setView(view.yaw + (want3.yaw - view.yaw) * k, view.pitch + (want3.pitch - view.pitch) * k); const dy = want3.yaw - view.yaw; if (Math.abs(dy) > 180) want3.yaw -= 360 * Math.sign(dy); if (Math.abs(want3.yaw - view.yaw) < .4 && Math.abs(want3.pitch - view.pitch) < .4) { setView(want3.yaw, want3.pitch); want3 = null; } }
@@ -1161,6 +1191,7 @@ function render(now, force) {
   drawMoveOcclusion(m);
   for (const u of us) if (u.side !== 'm' && hidden(u)) unit(u, now, .5); // 被地形擋住的人半透明顯示
   drawHealOverlays(now);
+  drawTargetOverlay(now);
   if (G.dark) { cx.setTransform(dpr, 0, 0, dpr, 0, 0); cx.fillStyle = 'rgba(20,28,40,.38)'; cx.fillRect(0, 0, vw, vh); cx.translate(vw / 2, vh / 2); cx.scale(cam.z, cam.z); cx.translate(-cam.x, -cam.y); }
   drawFx(now);
   cx.setTransform(dpr, 0, 0, dpr, 0, 0); ambient(now);
@@ -1177,15 +1208,15 @@ function fit() {
   render(performance.now(), true);
 }
 const small = () => vw < 620 || vh < 420;
-function resetCam() { // 依地圖大小擺鏡頭；手機放大一點、跟著目前的人
+function resetCam() { // 依地圖大小擺鏡頭；直式手機依可用寬高自動適配並避開上下 HUD
   setView(0, 30); goal = null; let a = 1e9, b = -1e9; // 量出整張圖實際的上下範圍，上面多留人物和提示的高度
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const v = scr(x, y, lift(x, y))[1]; a = Math.min(a, v); b = Math.max(b, scr(x, y, 0)[1]); }
-  a -= 135; b += 60; const top = small() ? 70 : 60, bot = 20;
-  cam.z = small() ? Math.max(.72, Math.min(1, vw / 620)) : Math.max(.55, Math.min(1.4, vw / ((W + H) * 38.4), (vh - top - bot) / (b - a)));
+  a -= 135; b += 60; const top = small() ? 86 : 60, bot = small() ? 52 : 20;
+  cam.z = small() ? Math.max(.64, Math.min(.96, vw / 500, (vh - top - bot) / Math.max(320, b - a) * 1.15)) : Math.max(.55, Math.min(1.4, vw / ((W + H) * 38.4), (vh - top - bot) / (b - a)));
   cam.x = (MX - MY) * TW / 2; cam.y = (a + b) / 2 - (top - bot) / 2 / cam.z;
 }
 if (typeof ResizeObserver !== 'undefined') { const ro = new ResizeObserver(fit); ro.observe($('stage')); } else { const sync = () => { if (!G) return; const r = $('stage').getBoundingClientRect(); if (r.width !== vw || r.height !== vh) fit(); }; addEventListener('resize', sync); setInterval(sync, 250); }
-function focus(u, force) { if (FAST) return; force = force || small(); const [x, y] = scr(u.x, u.y, lift(u.x, u.y) + 30), a = (x - cam.x) * cam.z, b = (y - cam.y) * cam.z; if (force || Math.abs(a) > vw * .34 || Math.abs(b) > vh * .27) { const k = small() ? .3 : 0; goal = { x: x + ((MX - MY) * TW / 2 - x) * k, y: y + ((MX + MY) * 19 - y) * k * .6 }; } }
+function focus(u, force) { if (FAST) return; force = force || small(); const [x, y] = scr(u.x, u.y, lift(u.x, u.y) + 30), a = (x - cam.x) * cam.z, b = (y - cam.y) * cam.z; if (force || Math.abs(a) > vw * .34 || Math.abs(b) > vh * .27) { const k = small() ? .28 : 0, yShift = small() ? 18 / cam.z : 0; goal = { x: x + ((MX - MY) * TW / 2 - x) * k, y: y + ((MX + MY) * 19 - y) * k * .6 - yShift }; } }
 function zoom(f, px = vw / 2, py = vh / 2) { const z = Math.max(.4, Math.min(2.2, cam.z * f)), a = px - vw / 2, b = py - vh / 2; cam.x += a / cam.z - a / z; cam.y += b / cam.z - b / z; cam.z = z; clampCam(); }
 
 /* ========== 操作 ========== */
@@ -1220,7 +1251,7 @@ function recoverFromError(err, where = 'action') {
     if (dlgNext) { const fn = dlgNext; dlgNext = null; try { fn(); } catch {} }
     ['cut', 'loot', 'vid'].forEach(i => { if ($(i)) $(i).hidden = true; });
     fx = []; shake = 0; shk = null; stopT = 0;
-    mode = quick = far = peek = undo = info = null; want = null;
+    mode = quick = far = peek = undo = info = tgt = null; want = null;
     // 戰鬥已結束（存檔已刪除、獎勵已結算）：絕不可解鎖戰場操作，直接顯示結算頁或安全退回選關頁
     if (G && G.over) {
       busy = true; sel = null; reach = null;
@@ -1268,12 +1299,12 @@ function recoverFromError(err, where = 'action') {
     recovering = false;
   }
 }
-function pick(u) { clearHint(); quick = far = null; u = cur(); sel = u && u.side === 'p' && u.hp > 0 ? u : null; mode = null; reach = sel ? flood(sel) : null; if (sel) focus(sel); ui(); }
+function pick(u) { clearHint(); quick = far = tgt = null; u = cur(); sel = u && u.side === 'p' && u.hp > 0 ? u : null; mode = null; reach = sel ? flood(sel) : null; if (sel) focus(sel); ui(); }
 async function tap(px, py) {
   if (busy || !G || G.over) return;
   clearHint();
   let locked = false;
-  const lock = () => { busy = true; locked = true; ui(); };
+  const lock = () => { tgt = null; busy = true; locked = true; ui(); };
   try {
     const g = cellAt(px, py), uc = cellAt(px, py, true), un = uc && at(...uc);
 
@@ -1440,7 +1471,44 @@ async function tap(px, py) {
     if (locked && G && !G.over) { busy = false; ui(); }
   }
 }
-const coarse = matchMedia('(pointer:coarse)').matches; let info = null, far = null, hint = '';
+const coarse = matchMedia('(pointer:coarse)').matches; let info = null, far = null, hint = '', tgt = null;
+function validTargets() {
+  if (!sel || busy || !G || G.over) return [];
+  const byDist = (a, b) => dist(sel, a) - dist(sel, b) || a.id - b.id;
+  if (mode === 'revive') { const f = fallen().filter(u => canRevive(sel, u)); return (f.length ? f : fallen()).sort(byDist); }
+  if (mode === 'heal' || mode === 'pour') return live('p').filter(u => u.hp < u.max && canHit(sel, mode, u)).sort(byDist);
+  if (mode === 'tea') return teaFor(sel).sort(byDist);
+  if (mode === 'slot') return slotFor(sel).sort(byDist);
+  if (mode && mode.startsWith('it:')) {
+    const id = mode.slice(3), I = ITEMS[id], pool = I.dead ? fallen() : live(I.foe ? 'e' : 'p');
+    return pool.filter(u => itemAt(id, sel, [u.x, u.y], u)).sort(byDist);
+  }
+  if (mode && SKILLS[mode]) {
+    const direct = live('e').filter(e => canHit(sel, mode, e)).sort(byDist);
+    if (mode === 'team' || !SKILLS[mode].mult) return direct;
+    return direct.concat(live('e').filter(e => !canHit(sel, mode, e) && !!plan(sel, e, mode)).sort(byDist));
+  }
+  return live('e').filter(e => !!plan(sel, e)).sort(byDist);
+}
+function selectTarget(u) {
+  if (!u || !sel || busy || !G || G.over) return;
+  clearHint(); tgt = u; hover = [u.x, u.y]; far = null;
+  if (u.side === 'e') {
+    info = u;
+    if (!mode) quick = plan(sel, u);
+    else if (SKILLS[mode] && !canHit(sel, mode, u) && mode !== 'team' && SKILLS[mode].mult) quick = plan(sel, u, mode);
+    else quick = null;
+  } else { info = null; quick = null; }
+  focus(u); ui();
+}
+function cycleTarget(dir = 1) {
+  if (!sel || busy || !G || G.over) return false;
+  const list = validTargets(); if (!list.length) return false;
+  const curT = (quick && quick.e && list.includes(quick.e) ? quick.e : null) || (tgt && list.includes(tgt) ? tgt : null) || (info && list.includes(info) ? info : null);
+  const idx = curT ? list.indexOf(curT) : -1;
+  const nextIdx = idx < 0 ? (dir >= 0 ? 0 : list.length - 1) : (idx + dir + list.length) % list.length;
+  selectTarget(list[nextIdx]); S.tap(); return true;
+}
 async function doTea() {
   if (!sel || busy || sel.tea || !teaFor(sel).length) return;
   const a = sel; let locked = true; busy = true; mode = null; ui();
@@ -1484,7 +1552,7 @@ const turn = d => { const y = want3 ? want3.yaw : view.yaw; want3 = { yaw: d == 
 $('rl').onclick = () => turn(45); $('rr').onclick = () => turn(-45); $('r0').onclick = () => { turn(null); goal = null; };
 { const n = $('dial'); let l = null; n.onpointerdown = e => { n.setPointerCapture(e.pointerId); l = [e.clientX, e.clientY]; want3 = null; }; n.onpointermove = e => { if (!l) return; setView(view.yaw - (e.clientX - l[0]) * 1.1, view.pitch + (e.clientY - l[1]) * .5); l = [e.clientX, e.clientY]; }; n.onpointerup = n.onpointercancel = () => l = null; }
 $('zi').onclick = () => zoom(1.2); $('zo').onclick = () => zoom(1 / 1.2);
-addEventListener('keydown', e => { if (!$('vid').hidden) { if (['Escape', ' ', 'Enter'].includes(e.key)) { e.preventDefault(); clipEnd && clipEnd(); } return; } if (!$('help').hidden) { if (e.key === 'Escape') { e.preventDefault(); $('hx').click(); } return; } if (!$('story').hidden) { if (e.key === 'Escape') $('stx').click(); return; } if (!$('loot').hidden) { if (cutEnd) cutEnd(); e.preventDefault(); return; } if (!$('gear').hidden) { if (e.key === 'Escape') shutGear(); return; } if (!$('itm').hidden || !$('shop').hidden) { if (e.key === 'Escape') { $('itm').hidden = true; if (!$('shop').hidden) shutShop(); } return; } if (!$('dlg').hidden && (e.key === ' ' || e.key === 'Enter') && dlgNext && e.target.tagName !== 'BUTTON') { dlgNext(); return; } if (!$('bio').hidden) { if (e.key === 'Escape') $('bio').hidden = true; return; } if (e.key === 'Escape' && !$('ask').hidden) { $('ask').hidden = true; return; } if (busy || !$('ttl').hidden || !$('map').hidden || !$('help').hidden || !$('ask').hidden) return; if (e.key === 'Escape') { clearHint(); mode = quick = info = far = null; ui(); } const K = e.key.toLowerCase(), press = b => { if (!b || b.disabled) return; b.classList.remove('hit'); void b.offsetWidth; b.classList.add('hit'); if (!b.dataset.why && b.id !== 'end') S.tap(); b.click(); }; if (e.ctrlKey || e.metaKey || e.altKey || e.repeat) return; if (K >= '1' && K <= '9' && sel) press($('sk').querySelectorAll('button:not(#ud)')[K - 1]); if (K === 'z') press($('ud')); if (K === ' ' && !(e.target.closest && e.target.closest('button') && e.target.matches(':focus-visible'))) { e.preventDefault(); press($('end')); } if (K === 'q') $('rl').click(); if (K === 'e') $('rr').click(); });
+addEventListener('keydown', e => { if (!$('vid').hidden) { if (['Escape', ' ', 'Enter'].includes(e.key)) { e.preventDefault(); clipEnd && clipEnd(); } return; } if (!$('help').hidden) { if (e.key === 'Escape') { e.preventDefault(); $('hx').click(); } return; } if (!$('story').hidden) { if (e.key === 'Escape') $('stx').click(); return; } if (!$('loot').hidden) { if (cutEnd) cutEnd(); e.preventDefault(); return; } if (!$('gear').hidden) { if (e.key === 'Escape') shutGear(); return; } if (!$('itm').hidden || !$('shop').hidden) { if (e.key === 'Escape') { $('itm').hidden = true; if (!$('shop').hidden) shutShop(); } return; } if (!$('dlg').hidden && (e.key === ' ' || e.key === 'Enter') && dlgNext && e.target.tagName !== 'BUTTON') { dlgNext(); return; } if (!$('bio').hidden) { if (e.key === 'Escape') $('bio').hidden = true; return; } if (e.key === 'Escape' && !$('ask').hidden) { $('ask').hidden = true; return; } if (busy || !$('ttl').hidden || !$('map').hidden || !$('help').hidden || !$('ask').hidden || !$('res').hidden || !$('svd').hidden || ($('shareModal') && !$('shareModal').hidden) || ($('endCard') && !$('endCard').hidden)) return; if (e.key === 'Tab') { if (sel && cycleTarget(e.shiftKey ? -1 : 1)) e.preventDefault(); return; } if (e.key === 'Escape') { clearHint(); mode = quick = info = far = tgt = null; ui(); } const K = e.key.toLowerCase(), press = b => { if (!b || b.disabled) return; b.classList.remove('hit'); void b.offsetWidth; b.classList.add('hit'); if (!b.dataset.why && b.id !== 'end') S.tap(); b.click(); }; if (e.ctrlKey || e.metaKey || e.altKey || e.repeat) return; if (K >= '1' && K <= '9' && sel) press($('sk').querySelectorAll('button:not(#ud)')[K - 1]); if (K === 'z') press($('ud')); if (K === ' ' && !(e.target.closest && e.target.closest('button') && e.target.matches(':focus-visible'))) { e.preventDefault(); press($('end')); } if (K === 'q') $('rl').click(); if (K === 'e') $('rr').click(); });
 addEventListener('keydown', e => { const k = { ArrowLeft: [6, 0], ArrowRight: [-6, 0], ArrowUp: [0, 4], ArrowDown: [0, -4] }[e.key]; if (k && $('ttl').hidden && $('map').hidden && $('dlg').hidden && $('bio').hidden) { e.preventDefault(); want3 = null; setView(view.yaw + k[0], view.pitch + k[1]); } });
 let holdT = 0, held = false;
 const buzz = n => { try { sndOn && navigator.vibrate && (!navigator.userActivation || navigator.userActivation.hasBeenActive) && navigator.vibrate(n); } catch {} }; // 手機輕震；不支援就算了
@@ -1494,7 +1562,7 @@ function whyNot(k) { // 這招現在不能用的原因；空字串＝可以用
   if (k === 'slot') return sel.slot ? '這次已經插過行程了' : !slotFor(sel).length ? '範圍內沒有人能再動一次' : ''; if ((k === 'heal' || k === 'pour') && !live('p').some(p => p.hp < p.max)) return '大家都滿血，先不用補'; return ''; }
 function no(b) { const w = b && b.dataset.why; if (!w || busy) return false; showHint(w, 1900, true); b.classList.remove('shk'); void b.offsetWidth; b.classList.add('shk'); return true; }
 async function setMode(s) {
-  if (!s || !sel || busy) return; clearHint(); quick = null; if (sel.ap < costOf(s)) return;
+  if (!s || !sel || busy) return; clearHint(); quick = tgt = null; if (sel.ap < costOf(s)) return;
   if (s === 'revive') { const f = fallen(), n = f.filter(u => canRevive(sel, u)); if (n.length === 1) return doRevive(n[0]); if (!f.length) return; }
   if (s === 'slot' && (sel.slot || !slotFor(sel).length)) return;
   if (s === 'tea') { if (sel.tea) return; if (mode === 'tea') { if (teaFor(sel).length) return doTea(); mode = null; ui(); return; } }
@@ -1504,30 +1572,38 @@ function tip() {
   let t = '';
   if (G.over) t = ''; else if (cur() && cur().side !== 'p') t = '輪到' + nm(cur());
   else if (busy) t = '';
-  else if (quick) { const h = quick.e.hp - quick.d; t = `再點一次：${quick.mv ? '走過去，' : ''}用「${SKILLS[quick.s].name}」打${nm(quick.e)}，${quick.d} 傷害` + (h <= 0 ? '，可擊倒' : `，剩 ${h}`); const p = h > 0 && helper(sel, quick.e); if (p) t += `，${nm(p.u)}會支援`; }
+  else if (quick) { const h = quick.e.hp - quick.d; t = `再點一次：${quick.mv ? '走過去，' : ''}用「${SKILLS[quick.s].name}」打${nm(quick.e)}，${quick.d} 傷害` + (h <= 0 ? '，可擊倒' : `，剩 ${h}`); const p = h > 0 && helper(sel, quick.e); if (p) t += p.demo ? `，${nm(p.u)}會免費示範支援` : `，${nm(p.u)}會支援`; }
   else if (hint) t = hint;
   else if (peek && sel && !mode && SKILLS[peek]) t = `${skNm(sel, peek)}：${healTx(peek, sel, SKILLS[peek].desc)}`;
   else if (far && far.hp > 0) t = '這次走不到' + nm(far) + '旁邊，先靠近一點';
-  else if (mode === 'revive') t = '點紫色的請假單，叫他回來上班。太遠就先走近';
+  else if (mode === 'revive') { t = tgt && canRevive(sel, tgt) ? `${skNm(sel, 'revive')} → ${nm(tgt)}：帶 ${Math.round(pctOf(sel) * 100)}% 血回到戰場` : '點紫色的請假單，叫他回來上班。太遠就先走近'; }
   else if (mode === 'tea') { const f = teaFor(sel); t = f.length ? `再點一次「全區滅火」：幫${f.map(u => nm(u)).join('、')}各補 ${healOf('tea', sel)} 血` : '3 格內沒有人受傷，先走近一點'; }
-  else if (mode === 'heal' || mode === 'pour') { const hu = hover && at(...hover); if (hu && hu.side === 'p' && hu.hp < hu.max && canHit(sel, mode, hu)) { const est = Math.min(healOf(mode, sel), hu.max - hu.hp); t = `${skNm(sel, mode)} → ${nm(hu)}：預估回復 +${est} HP（${hu.hp} → ${hu.hp + est}／${hu.max}）`; } else t = '點綠色範圍內高亮的受傷隊友進行治療'; }
-  else if (mode === 'slot') t = '點綠色格子上的隊友，他會馬上再動一次';
+  else if (mode === 'heal' || mode === 'pour') { const hu = (tgt && tgt.side === 'p' && tgt.hp < tgt.max && canHit(sel, mode, tgt) ? tgt : null) || (hover && at(...hover)); if (hu && hu.side === 'p' && hu.hp < hu.max && canHit(sel, mode, hu)) { const est = Math.min(healOf(mode, sel), hu.max - hu.hp); t = `${skNm(sel, mode)} → ${nm(hu)}：預估回復 +${est} HP（${hu.hp} → ${hu.hp + est}／${hu.max}）`; } else t = '點綠色範圍內高亮的受傷隊友進行治療'; }
+  else if (mode === 'slot') { t = tgt && slotFor(sel).includes(tgt) ? `插個行程 → ${nm(tgt)}：讓他馬上再動一次（${slotAp(sel)} 點行動點）` : '點綠色格子上的隊友，他會馬上再動一次'; }
   else if (mode && mode.startsWith('it:')) t = `${ITEMS[mode.slice(3)].n}：${ITEMS[mode.slice(3)].how}`;
-  else if (mode && info && info.hp > 0 && canHit(sel, mode, info)) { const d = mode === 'team' ? { n: teamDmg(info).reduce((a, b) => a + b, 0), why: [] } : dmg(sel, info, mode), hp = mode !== 'team' && info.hp > d.n && helper(sel, info), left = info.hp - d.n; t = `${SKILLS[mode].name} → ${nm(info)}：${d.n} 傷害${d.why.length ? '（' + d.why.join('、') + '）' : ''}，` + (left <= 0 ? '可擊倒' : `剩 ${left}${left <= stealAt(info) && !info.lock && !ef(sel, 'lock') ? '，會被經理搶走' : ''}`) + (hp ? `。${nm(hp.u)}會支援` : ''); }
+  else if (mode && info && info.hp > 0 && canHit(sel, mode, info)) { const d = mode === 'team' ? { n: teamDmg(info).reduce((a, b) => a + b, 0), why: [] } : dmg(sel, info, mode), hp = mode !== 'team' && info.hp > d.n && helper(sel, info), left = info.hp - d.n; t = `${SKILLS[mode].name} → ${nm(info)}：${d.n} 傷害${d.why.length ? '（' + d.why.join('、') + '）' : ''}，` + (left <= 0 ? '可擊倒' : `剩 ${left}${left <= stealAt(info) && !info.lock && !ef(sel, 'lock') ? '，會被經理搶走' : ''}`) + (hp ? (hp.demo ? `。${nm(hp.u)}會免費示範支援` : `。${nm(hp.u)}會支援`) : ''); }
   else if (info && info.hp > 0) t = `敵人　Lv.${info.lv} ${nm(info)}${info.wt ? '（' + info.wt + '）' : ''}　血 ${info.hp}／${info.max}${info.st === 'air' ? '　浮空' : info.st === 'down' ? '　倒地' : ''}${info.aura ? `　績效光環×${info.aura}` : ''}${info.vuln ? '　破防(+25%)' : ''}${info.lock ? '　已存證' : ''}`;
   else if (mode) t = live('e').some(e => canHit(sel, mode, e)) ? `點紅色格子上的敵人；消耗 ${costOf(mode)} 點行動點` : '範圍內沒有敵人，先靠近一點';
   else if (hover && reach && reach.D[key(...hover)] && !at(...hover)) { const n = reach.D[key(...hover)], ap = steps(sel, n); t = `移動到這格：${n} 格，消耗 ${ap} 點行動點${n === 1 ? '，高低差最多 1 層' : ''}`; }
-  else if (sel) t = G.link ? `按「結束行動」就換${nm(G.units.find(u => u.id === G.link.id))}，點頭像上的「下一位」可取消` : linkable().length ? (sel.ap ? '點敵人攻擊，或點「換他」讓隊友插隊' : '可以點「換他」讓隊友插隊，或結束行動') : sel.ap ? '點敵人就能攻擊，點藍色格子移動' : '沒有行動點了，按「結束行動」換下一位';
+  else if (sel) t = G.link ? `按「結束行動」就換${nm(G.units.find(u => u.id === G.link.id))}，點頭像上的「下一位」可取消` : linkable().length ? (sel.ap ? '點敵人攻擊，或點「換他」讓隊友插隊' : '可以點「換他」讓隊友插隊，或結束行動') : sel.ap ? (small() ? '點敵人攻擊，點藍格移動' : canFreeCoopDemo() ? '點敵人就能攻擊，點藍色格子移動（第 1 關首度協同示範不扣格）' : '點敵人就能攻擊，點藍色格子移動') : '沒有行動點了，按「結束行動」換下一位';
   if (t !== _lastTip) { _lastTip = t; $('tip').textContent = t; $('tip').hidden = !t; }
 }
 let _lastTip = null, _uc = {};
 const FC = { chen: [162, 62], li: [214, 101], zhou: [200, 66], fu: [207, 79], nuan: [172, 66], qing: [262, 72], lai: [144, 96], te: [212, 60], dan: [110, 76], king: [170, 61] }; FC.mgr = FC.lai; // 臉的位置
 const face = (t, k, cx0, cy0) => `background-image:url(${file(t)});background-repeat:no-repeat;background-size:${SPR[t][0] * k}px;background-position:${cx0 - FC[t][0] * k}px ${cy0 - FC[t][1] * k}px`;
 function drawOrder() {
-  const one = (id, c) => { const u = G.units.find(u => u.id === id); return u && u.hp > 0 ? `<i class="${c}" title="${nm(u)}，速度 ${u.spd}" style="--k:${SIDE[u.side]}"><b style="${face(u.t, u.t === 'dan' ? .24 : u.t === 'king' ? .26 : .2, 18, 18)}"></b></i>` : ''; };
+  const one = (id, c) => { const u = G.units.find(u => u.id === id); return u && u.hp > 0 ? `<i class="${c}" data-u="${u.id}" title="${nm(u)}，速度 ${u.spd}" style="--k:${SIDE[u.side]}"><b style="${face(u.t, u.t === 'dan' ? .24 : u.t === 'king' ? .26 : .2, 18, 18)}"></b></i>` : ''; };
   const html = (G.cur ? one(G.cur, 'now') : '') + G.queue.map(i => one(i, '')).join('') + '<span>下回合</span>' + order().map(i => one(i, 'nx2')).join('');
   if (html !== _uc.ord) { _uc.ord = html; $('ord').innerHTML = html; }
 }
+$('ord').onclick = e => {
+  const el = e.target.closest && e.target.closest('i[data-u]');
+  if (!el || busy || !G || G.over) return;
+  const u = G.units.find(x => x.id === +el.dataset.u);
+  if (!u || u.hp <= 0) return;
+  if (sel && validTargets().includes(u)) { selectTarget(u); S.tap(); return; }
+  focus(u); if (u.side === 'e') { info = u; ui(); }
+};
 function sheetTx(u) { // 選關頁的數值表：總數、裝備加多少、下一級變多少
   const d = TYPES[u.t], nx = u.lv < LVMAX ? stat(u.t, 'p', u.lv + 1) : null, row = (n, v, m, k, up) => `<dt>${n}</dt><dd><i style="width:${Math.min(100, v / m * 100)}%"></i><b>${v}</b></dd><span>${[plus(u.t, k) ? `裝備 +${plus(u.t, k)}` : '', up > 0 ? `下一級 +${up}` : ''].filter(Boolean).join('　')}</span>`;
   return `<dl class="sh">${row('血', u.max, 260, 'hp', nx && nx.max - u.max)}${row('攻擊', u.atk, 50, 'atk', nx && nx.atk - u.atk)}${row('防禦', u.def, 45, 'def', nx && nx.def - u.def)}${row('速度', u.spd, 24, 'spd', nx && spdUp(u.lv + 1) - spdUp(u.lv))}</dl><p>每回合 ${RULE.ap} 點行動點，每 1 點走 ${d.mv} 格。</p>`;
@@ -1563,7 +1639,20 @@ function ui() {
   if (_uc.teamHtml !== teamHtml) {
     _uc.teamHtml = teamHtml; $('team').innerHTML = teamHtml;
     $('team').querySelectorAll('.u').forEach(b => { const uid2 = +b.dataset.u, t = b.querySelector('button.tag');
-      b.querySelector('.pic').onclick = () => { const u = G.units.find(x => x.id === uid2); if (!u) return; if (!busy && mode === 'revive' && u.hp <= 0) doRevive(u); else intro(u); };
+      b.querySelector('.pic').onclick = () => {
+        const u = G.units.find(x => x.id === uid2); if (!u) return;
+        if (!busy && mode === 'revive' && u.hp <= 0) return doRevive(u);
+        if (!busy && sel && mode && (isHealMode(mode) || mode === 'slot' || (mode.startsWith('it:') && !ITEMS[mode.slice(3)].foe)) && validTargets().includes(u)) {
+          if (tgt === u) {
+            if (mode === 'tea') return doTea();
+            if (mode === 'heal' || mode === 'pour') { const a = sel, s = mode; busy = true; tgt = null; ui(); care(a, u, s).then(async () => { if (await fin()) return; mode = null; reach = flood(a); busy = false; ui(); keepSnapshot(); }).catch(err => recoverFromError(err, 'teamHeal')); return; }
+            if (mode === 'slot') { const a = sel; busy = true; mode = null; tgt = null; ui(); slotIn(a, u).then(async () => { if (await fin()) return; reach = flood(a); busy = false; ui(); keepSnapshot(); }).catch(err => recoverFromError(err, 'teamSlot')); return; }
+            if (mode.startsWith('it:')) { const id = mode.slice(3); tgt = null; useItem(id, u); return; }
+          }
+          selectTarget(u); S.tap(); return;
+        }
+        intro(u);
+      };
       if (t) t.onclick = () => { const u = G.units.find(x => x.id === uid2); if (u && !busy) link(u); }; });
   }
   drawOrder();
@@ -1583,19 +1672,64 @@ function ui() {
     const ud = $('ud'); if (ud) ud.onclick = () => { if (busy || !undo) return; const { u, x, y, ap, run } = undo; u.run = run; u.x = u.rx = x; u.y = u.ry = y; u.ap = ap; undo = null; pick(u); keepSnapshot(); };
   }
   $('sk').querySelectorAll('button').forEach(b => { b.disabled = busy; });
-  const fgHtml = '協同 ' + [0, 1, 2, 3].map(i => `<i class="${i < G.fg ? 'f' : ''}"></i>`).join('') + `<u>支援：${G.coop ? '開' : '關'}</u>`;
-  if (_uc.fgHtml !== fgHtml) { _uc.fgHtml = fgHtml; $('fg').innerHTML = fgHtml; $('fg').setAttribute('aria-pressed', G.coop ? 'true' : 'false'); $('fg').setAttribute('aria-label', `協同 ${G.fg} 格，支援：${G.coop ? '開' : '關'}`); }
-  const hideCancel = !(mode || quick || info);
-  if ($('cancelAction').hidden !== hideCancel) $('cancelAction').hidden = hideCancel;
+  const demoOn = canFreeCoopDemo();
+  $('fg').classList.toggle('hasDemo', demoOn);
+  const fgHtml = '協同 ' + [0, 1, 2, 3].map(i => `<i class="${i < G.fg ? 'f' : ''}"></i>`).join('') + `<u>支援：${G.coop ? '開' : '關'}</u>` + (demoOn ? '<em class="demoTag">首免</em>' : '');
+  if (_uc.fgHtml !== fgHtml) { _uc.fgHtml = fgHtml; $('fg').innerHTML = fgHtml; $('fg').setAttribute('aria-pressed', G.coop ? 'true' : 'false'); $('fg').setAttribute('aria-label', `協同 ${G.fg} 格，支援：${G.coop ? '開' : '關'}${demoOn ? '（第 1 關首度協同示範不扣格）' : ''}`); $('fg').title = demoOn ? '第 1 關首度協同示範不扣格；之後手動開啟每次耗 1 協同格' : '自動支援開關（開啟後每次支援耗 1 協同格）'; }
+  const tList = validTargets();
+  const curTgt = (quick && quick.e && tList.includes(quick.e) ? quick.e : null) || (tgt && tList.includes(tgt) ? tgt : null) || (info && tList.includes(info) ? info : null);
+  const tIdx = curTgt ? tList.indexOf(curTgt) : -1;
+  const showTgt = !busy && !!sel && !G.over && tList.length > 0;
+  const showCancel = !busy && !G.over && !!(mode || quick || info || tgt);
+  if ($('tgtBar')) {
+    $('tgtBar').hidden = !showTgt;
+    if (showTgt) {
+      const tLbl = tIdx >= 0 ? `目標 ${tIdx + 1}/${tList.length}` : `切目標 (${tList.length})`;
+      if ($('tgtNext').textContent !== tLbl) $('tgtNext').textContent = tLbl;
+      $('tgtPrev').disabled = $('tgtStep').disabled = tList.length < 2;
+    }
+  }
+  if ($('cancelAction').hidden !== !showCancel) $('cancelAction').hidden = !showCancel;
+  if ($('stageAct')) $('stageAct').hidden = !(showTgt || showCancel);
   const nx = G.queue.map(i => G.units.find(u => u.id === i)).find(u => u && u.hp > 0);
   const endHtml = '結束行動' + (nx && !busy ? `<small>換${nm(nx)}</small>` : '') + '<kbd>空白鍵</kbd>';
   if (_uc.endHtml !== endHtml) { _uc.endHtml = endHtml; $('end').innerHTML = endHtml; }
   $('end').disabled = busy; tip();
 }
-$('end').onclick = () => { if (!busy) { S.stamp(); buzz(22); } endTurn(); }; $('fg').onclick = () => { if (busy) return; G.coop = !G.coop; try { localStorage.setItem('bgzj.coop', G.coop ? '1' : '0'); } catch {} ui(); keepSnapshot(); }; $('bHelp').onclick = () => { const cards = $('helpCards').querySelectorAll('section'); [['移動與攻擊', '藍色格子可移動；點敵人會先預覽傷害，再點一次才出手。手機可拖曳棋盤、兩指縮放。'], ['浮空連段與推擊', '阿福打上高空，小陳追擊浮空，莉姐砸到倒地；老周可把敵人推下斷崖。'], ['協同、道具與連攜', '自動支援預設關閉，可手動開啟並每次耗 1 協同格；存滿 2 格可換他、4 格可放全員連署。道具按「道具」使用。']].forEach((t, i) => { cards[i].querySelector('h3').textContent = t[0]; cards[i].querySelector('p').textContent = t[1]; }); $('hskip').hidden = true; $('help').hidden = false; $('hx').focus({ preventScroll: true }); };
+const HELP_CARDS = {
+  full: [
+    ['1. 移動、攻擊與切目標', '藍色格子可移動並標示 AP；點敵人先預覽傷害，再點一次出手。可點下方「切目標」鈕或按 Tab 循環切換目標，按「取消／返回」取消選招。'],
+    ['2. 浮空連段與推擊', '阿福打上高空，小陳追擊浮空，莉姐砸到倒地；老周可把敵人推下斷崖。目標會依關卡在畫面左上角顯示。'],
+    ['3. 協同、示範與道具', '自動支援預設關閉；第 1 關首次符合站位攻擊會免費示範 1 次（不扣協同格），之後手動開啟每次耗 1 格。存滿 2 格可換他、4 格可放全員連署；道具按「道具」使用。']
+  ],
+  0: [
+    ['1. 移動、攻擊與切目標', '藍色格子可移動；點敵人先預覽傷害，再點一次出手。可點「切目標」或按 Tab 輪換目標，按「取消／返回」可取消選招。'],
+    ['2. 第 1 關免費協同示範', '自動支援預設關閉；第 1 關首次符合站位攻擊將自動免費示範 1 次（不扣協同格），之後手動開啟每次耗 1 格。賴經理會搶低血敵人，先保住尾刀。'],
+    ['3. 結束回合與操作', '行動完按「結束行動」換下一位。手機可拖曳棋盤、兩指縮放，技能列可左右滑動。']
+  ],
+  1: [
+    ['1. 浮空連段', '阿福把敵人打上高空後，小陳可追擊；莉姐再把敵人砸到倒地。'],
+    ['2. 高低差推擊', '站在高處攻擊更遠；老周可把敵人推向斷崖，落地和撞牆都會受傷。'],
+    ['3. 切目標與取消選招', '選招時棋盤會顯示範圍與預覽，可點「切目標」或按 Tab 切換目標；按「取消／返回」或再按一次招式即可取消選招。']
+  ],
+  2: [
+    ['1. 協同與換他', '自動支援預設關閉（第 1 關免費示範後，手動開啟每次耗 1 協同格）。存滿 2 格可點「換他」插隊。'],
+    ['2. 全員連署與切目標', '協同存滿 4 格可發動全員連署；施放前可點「切目標」或按 Tab 確認目標與傷害，按「取消／返回」可取消選招。'],
+    ['3. 道具與複習', '道具每關最多用 3 個；任何關卡都可從選單開「玩法」複習規則。']
+  ]
+};
+function renderHelp(k, showSkip) {
+  const cards = $('helpCards').querySelectorAll('section'), list = HELP_CARDS[k] || HELP_CARDS.full;
+  list.forEach((t, i) => { if (!cards[i]) return; cards[i].querySelector('h3').textContent = t[0]; cards[i].querySelector('p').textContent = t[1]; });
+  $('hskip').hidden = !showSkip; $('help').hidden = false; $('hx').focus({ preventScroll: true }); $('help').scrollTop = 0;
+}
+$('end').onclick = () => { if (!busy) { S.stamp(); buzz(22); } endTurn(); }; $('fg').onclick = () => { if (busy) return; G.coop = !G.coop; try { localStorage.setItem('bgzj.coop', G.coop ? '1' : '0'); } catch {} ui(); keepSnapshot(); }; $('bHelp').onclick = () => renderHelp('full', false);
 $('hx').onclick = () => { $('help').hidden = true; if (helpDone) { helpDone(); helpDone = null; } };
-$('hskip').onclick = () => { for (let n = 0; n <= 2; n++) try { localStorage.setItem('bgzj.tour.' + n, '1'); } catch {} $('hx').click(); };
-$('cancelAction').onclick = () => { if (busy) return; clearHint(); mode = quick = info = far = null; ui(); tip(); };
+$('hskip').onclick = () => { for (let n = 0; n <= 2; n++) try { localStorage.setItem('bgzj.tour.' + n, '1'); } catch {} markCoopDemoDone(); $('hx').click(); ui(); };
+$('cancelAction').onclick = () => { if (busy) return; clearHint(); mode = quick = info = far = tgt = null; ui(); tip(); };
+if ($('tgtPrev')) $('tgtPrev').onclick = () => cycleTarget(-1);
+if ($('tgtNext')) $('tgtNext').onclick = () => cycleTarget(1);
+if ($('tgtStep')) $('tgtStep').onclick = () => cycleTarget(1);
 $('bCut').textContent = '過場／特寫：' + (cutOn ? '開' : '關'); $('bCut').setAttribute('aria-pressed', cutOn ? 'true' : 'false');
 $('bCut').onclick = () => { cutOn = !cutOn; try { localStorage.setItem('bgzj.cut', cutOn ? '1' : '0'); } catch {} $('bCut').textContent = '過場／特寫：' + (cutOn ? '開' : '關'); $('bCut').setAttribute('aria-pressed', cutOn ? 'true' : 'false'); };
 let sndOn = false;
@@ -1608,20 +1742,10 @@ $('vsnd').onclick = () => { const v = $('vid').querySelector('video'); setSnd(v 
 addEventListener('pointerdown', e => { const b = e.target.closest && e.target.closest('button,#squad .bg'); if (!b || b.disabled || b.dataset.why) return; if (b.classList.contains('hit')) { b.classList.remove('hit'); void b.offsetWidth; } b.classList.add('hit'); if (b.id !== 'end') { S.tap(); buzz(8); } }, true);
 let helpDone = null;
 let helped = false;
-function stageGuide(n) {
-  const cards = $('helpCards').querySelectorAll('section');
-  const text = n === 0
-    ? [['移動與攻擊', '藍色格子可移動；點敵人先預覽傷害，再點一次出手。賴經理會搶低血敵人，先保住尾刀。'], ['防錯操作', '先看上方目標與敵人血量，移動範圍會顯示在棋盤上；按「取消／返回」可撤掉選取。'], ['結束回合', '行動完按「結束行動」換下一位。手機可拖曳棋盤、兩指縮放。']]
-    : n === 1
-    ? [['浮空連段', '阿福把敵人打上高空後，小陳可追擊；莉姐再把敵人砸到倒地。'], ['高低差推擊', '站在高處攻擊更遠；老周可把敵人推向斷崖，但落地和撞牆都會受傷。'], ['預覽與取消', '選招時棋盤會顯示紅色範圍，上方提示會預覽傷害；按固定的「取消／返回」可重選。']]
-    : [['協同與換他', '自動支援預設關閉；手動開啟後，每次支援會耗 1 格。存滿 2 格可換下一位。'], ['全員連署', '協同存到 4 格可發動全員連署。先看各招式行動點與傷害，再決定是否用。'], ['道具與複習', '道具每關最多用 3 個；任何關卡都可從選單開「玩法」，複習規則。']];
-  cards.forEach((c, i) => { c.querySelector('h3').textContent = text[i][0]; c.querySelector('p').textContent = text[i][1]; });
-  $('hskip').hidden = false;
-  $('help').hidden = false; $('hx').focus({ preventScroll: true }); $('help').scrollTop = 0;
-}
+function stageGuide(n) { renderHelp(n, true); }
 async function play(n) { // 進入關卡
   try {
-    ['ttl', 'map', 'res', 'bio', 'ask', 'shareModal', 'endCard'].forEach(i => { if ($(i)) $(i).hidden = true; }); fresh(n); fx = []; mode = undo = info = quick = far = null; busy = true; resetCam(); ui(); await talk(ST.intro);
+    ['ttl', 'map', 'res', 'bio', 'ask', 'shareModal', 'endCard'].forEach(i => { if ($(i)) $(i).hidden = true; }); fresh(n); fx = []; mode = undo = info = quick = far = tgt = null; busy = true; resetCam(); ui(); await talk(ST.intro);
     let seen = false; try { seen = localStorage.getItem('bgzj.tour.' + n) === '1'; } catch {}
     if (n <= 2 && !seen) { try { localStorage.setItem('bgzj.tour.' + n, '1'); } catch {} helped = true; stageGuide(n); await new Promise(r => helpDone = r); } await begin();
   } catch (err) {
@@ -1629,7 +1753,7 @@ async function play(n) { // 進入關卡
   }
 }
 const done = () => { try { const d = JSON.parse(localStorage.getItem('bgzj.clear') || '[]'); return Array.isArray(d) ? d : []; } catch { return []; } };
-function clear(n) { try { const d = done(); if (!d.includes(n)) localStorage.setItem('bgzj.clear', JSON.stringify([...d, n])); } catch {} touched(); }
+function clear(n) { if (n === 0) markCoopDemoDone(); try { const d = done(); if (!d.includes(n)) localStorage.setItem('bgzj.clear', JSON.stringify([...d, n])); } catch {} touched(); }
 function mini(c, q) { // 選關縮圖
   const g = c.getContext('2d'), m = q.m.split('\n'), o = q.o.split('\n'), w = m[0].length, h = m.length, k = Math.min(c.width / (w + h) * 2, (c.height - 26) / (w + h) * 4), T = a => 'rgb(' + a.map((v, i) => Math.min(255, v * q.tint[i]) | 0) + ')';
   g.fillStyle = q.bg; g.fillRect(0, 0, c.width, c.height); g.translate(c.width / 2 - (w - h) * k / 4, (c.height - (w + h) * k / 4) / 2 + 9);
@@ -1683,7 +1807,7 @@ async function begin() {
 }
 let want = null; // 重新開始：敵人或動畫進行中時，等這一步做完再重來
 function redo() {
-  const w = want; want = null; fresh(); fx = []; shake = 0; mode = undo = info = quick = far = null; goal = null; ['res', 'dlg', 'cut', 'ask', 'bio', 'loot', 'gear', 'vid', 'itm', 'shop', 'shareModal', 'endCard'].forEach(i => { if ($(i)) $(i).hidden = true; });
+  const w = want; want = null; fresh(); fx = []; shake = 0; mode = undo = info = quick = far = tgt = null; goal = null; ['res', 'dlg', 'cut', 'ask', 'bio', 'loot', 'gear', 'vid', 'itm', 'shop', 'shareModal', 'endCard'].forEach(i => { if ($(i)) $(i).hidden = true; });
   if (w === 'title') { ui(); stages(); return; } resetCam();
   return begin();
 }

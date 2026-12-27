@@ -15,7 +15,7 @@ const SAVE = (() => {
   const pack = () => JSON.parse(JSON.stringify({ v: 1, r: num(ls('r')), t: num(ls('t')), team: TEAM, bag: BAG, clear: done(), next: NEXT, story: STORY, stats, battle: bt }));
   function apply(o) { // 換上一份進度，並存回瀏覽器
     TEAM = {}; for (const c of CREW) if (o.team && o.team[c] != null) TEAM[c] = num(o.team[c], NEED[LVMAX - 1]); BAG = o.bag && typeof o.bag === 'object' ? o.bag : { own: [], eq: {}, nw: [], it: {} }; cleanBag(); NEXT = o.next && Array.isArray(o.next.tx) ? o.next : null; STORY = o.story && typeof o.story === 'object' ? o.story : {}; stats = cleanStats(o.stats); bt = goodB(o.battle) ? o.battle : null;
-    ls('team', JSON.stringify(TEAM)); ls('bag', JSON.stringify(BAG)); ls('next', NEXT ? JSON.stringify(NEXT) : null); ls('story', JSON.stringify(STORY)); ls('stats', JSON.stringify(stats)); ls('clear', JSON.stringify((Array.isArray(o.clear) ? o.clear : []).filter(n => STAGES[n]))); ls('battle', bt ? JSON.stringify(bt) : null); ls('r', num(o.r)); ls('t', num(o.t) || Date.now());
+    ls('team', JSON.stringify(TEAM)); ls('bag', JSON.stringify(BAG)); ls('next', NEXT ? JSON.stringify(NEXT) : null); ls('story', JSON.stringify(STORY)); ls('stats', JSON.stringify(stats)); const cl = (Array.isArray(o.clear) ? o.clear : []).filter(n => STAGES[n]); ls('clear', JSON.stringify(cl)); if (cl.includes(0)) ls('demo.coop', '1'); ls('battle', bt ? JSON.stringify(bt) : null); ls('r', num(o.r)); ls('t', num(o.t) || Date.now());
   }
   const uni = (a, b) => [...new Set([...(Array.isArray(a) ? a : []), ...(Array.isArray(b) ? b : [])])];
   function merge(a, b) { // a 是本機、b 是另一份
