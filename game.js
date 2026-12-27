@@ -82,9 +82,23 @@ const byT = t => G.units.find(u => u.t === t);
 let uid = 0;
 /* 等級與職等：考績跟著人走，存在這台裝置 */
 const QUIT = 6, JOIN = 8, seat = n => n < QUIT ? 'nuan' : n < JOIN ? '' : 'qing'; // 第 5 個位子：阿暖做到第 6 關，空兩關，第 9 關起是小晴
-const CREW = ['fu', 'chen', 'li', 'zhou', 'nuan', 'qing'], LVMAX = 10, NEED = [0]; for (let i = 1; i < LVMAX; i++) NEED[i] = NEED[i - 1] + 100 + 20 * (i - 1); // 升到第 i+1 級要累積多少考績
-const RANKS = { fu: [[1, '約聘'], [2, '資深約聘'], [5, '正職'], [8, '組長'], [10, '代理經理']], chen: [[1, '專員'], [4, '資深專員'], [7, '副組長'], [10, '組長']], li: [[1, '組長'], [4, '資深組長'], [7, '副理'], [10, '經理']], zhou: [[1, '專員'], [4, '資深專員'], [7, '顧問'], [10, '榮譽顧問']], nuan: [[1, '專員'], [4, '資深專員'], [7, '人資組長'], [10, '人資主任']], qing: [[1, '秘書'], [4, '資深秘書'], [7, '特助'], [10, '執行秘書']] };
-const PROMO = { fu: ['', '薪水有變嗎？', '我有椅子了嗎？', '我要排班表了？', '代理到什麼時候？'], chen: ['', '請寄正式公告給我。', '副的，要加班嗎？', '我一樣準時下班。'], li: ['', '資深，就是等比較久。', '離經理只差一個字。', '我等了八年。'], zhou: ['', '領用單要重印了。', '顧問也要自己領紙。', '榮譽是有加給嗎？'], nuan: ['', '謝謝公司的栽培。', '我先關懷我自己。', '滿意度請給五分。'], qing: ['', '資深？我來三個禮拜。', '特助有加班費嗎？', '我可以吃午餐了嗎？'] };
+const CREW = ['fu', 'chen', 'li', 'zhou', 'nuan', 'qing'], LVMAX = 15, NEED = [0]; for (let i = 1; i < LVMAX; i++) NEED[i] = NEED[i - 1] + 100 + 20 * (i - 1); // 升到第 i+1 級要累積多少考績
+const RANKS = {
+  fu: [[1, '約聘'], [2, '資深約聘'], [5, '正職'], [8, '組長'], [10, '代理經理'], [13, '資深代理經理'], [15, '背鍋長']],
+  chen: [[1, '專員'], [4, '資深專員'], [7, '副組長'], [10, '組長'], [13, '技術督導'], [15, '首席工程師']],
+  li: [[1, '組長'], [4, '資深組長'], [7, '副理'], [10, '經理'], [13, '資深經理'], [15, '協理']],
+  zhou: [[1, '專員'], [4, '資深專員'], [7, '顧問'], [10, '榮譽顧問'], [13, '終身顧問'], [15, '鎮司之寶']],
+  nuan: [[1, '專員'], [4, '資深專員'], [7, '人資組長'], [10, '人資主任'], [13, '員工關懷總監'], [15, '幸福企業大使']],
+  qing: [[1, '秘書'], [4, '資深秘書'], [7, '特助'], [10, '執行秘書'], [13, '幕僚長'], [15, '董事長室主任']]
+};
+const PROMO = {
+  fu: ['', '薪水有變嗎？', '我有椅子了嗎？', '我要排班表了？', '代理到什麼時候？', '代理前面還能加資深？', '這職稱名片印得出來嗎？'],
+  chen: ['', '請寄正式公告給我。', '副的，要加班嗎？', '我一樣準時下班。', '掛督導，一樣要自己修印表機。', '首席的意思，就是只有我一個。'],
+  li: ['', '資深，就是等比較久。', '離經理只差一個字。', '我等了八年。', '簡報還是我在改，只是字變大。', '終於輪到我說大方向了。'],
+  zhou: ['', '領用單要重印了。', '顧問也要自己領紙。', '榮譽是有加給嗎？', '終身，聽起來不太吉利。', '蓋了二十年鍋，總算有點名分。'],
+  nuan: ['', '謝謝公司的栽培。', '我先關懷我自己。', '滿意度請給五分。', '關懷名單第一個是我自己。', '離職率低，是因為大家不敢請假。'],
+  qing: ['', '資深？我來三個禮拜。', '特助有加班費嗎？', '我可以吃午餐了嗎？', '幫大家改期，改到自己沒假期。', '現在行程表，全由我排了。']
+};
 let TEAM = {}; try { TEAM = JSON.parse(localStorage.getItem('bgzj.team') || '{}') || {}; } catch {}
 const teamX = t => Math.max(0, Math.min(NEED[LVMAX - 1], Math.floor(TEAM[t] == null && t === 'qing' ? ['fu', 'chen', 'li', 'zhou'].reduce((n, k) => n + (+TEAM[k] || 0), 0) / 4 * .9 : +TEAM[t] || 0))); // 小晴一來就接近大家的程度
 const touched = () => { if (typeof SAVE !== 'undefined') SAVE.touch(); }; // 進度有變，通知 save.js
@@ -114,13 +128,13 @@ cleanBag(); const saveBag = () => { touched(); try { localStorage.setItem('bgzj.
 const worn = t => Object.values(BAG.eq[t] || {}).map(i => GEAR[i]), plus = (t, k) => worn(t).reduce((n, g) => n + (g[k] || 0), 0), fxOf = t => { const o = {}; for (const g of worn(t)) for (const k in g.fx || {}) o[k] = (o[k] || 0) + g.fx[k]; return o; };
 const ef = (u, k) => u && u.fx && u.fx[k] || 0;
 const lvOf = x => { let l = 1; while (l < LVMAX && x >= NEED[l]) l++; return l; }, rankNo = (t, l) => RANKS[t].filter(q => q[0] <= l).length - 1, rankOf = (t, l) => RANKS[t] ? RANKS[t][rankNo(t, l)][1] : TYPES[t].rank;
-const stat = (t, side, l) => { const d = TYPES[t], k = l - 1, up = (v, g) => Math.round(v * (1 + g * k)); const q = { lv: l, max: up(d.hp, side !== 'e' ? .06 : t === 'dan' ? .15 : .1), atk: up(d.atk, side !== 'e' ? .05 : t === 'dan' ? .085 : .06), def: up(d.def, .05) }; if (side === 'p') { q.max += plus(t, 'hp'); q.atk += plus(t, 'atk'); q.def += plus(t, 'def'); } return q; };
-/* 招式等級：人物 Lv.3、6、9 各升一級，最高 4 級。每級威力 +6%，補血 +8%；4 級再多一個效果 */
-const SKTOP = 4, skOf = l => Math.min(SKTOP, 1 + Math.floor(l / 3)), skl = u => u && u.side === 'p' ? skOf(u.lv) : 1, top4 = u => skl(u) >= SKTOP;
+const stat = (t, side, l) => { const d = TYPES[t], k = l - 1, up = (v, g) => Math.round(v * (1 + g * k)); const q = { lv: l, max: up(d.hp, side !== 'e' ? .06 : t === 'dan' ? .13 : .11), atk: up(d.atk, side !== 'e' ? .05 : t === 'dan' ? .055 : .045), def: up(d.def, side !== 'e' ? .05 : .06) }; if (side === 'p') { q.max += plus(t, 'hp'); q.atk += plus(t, 'atk'); q.def += plus(t, 'def'); } return q; };
+/* 招式等級：人物 Lv.3、6、9 各升一級，最高 4 級。每級威力 +6%，補血 +8%；4 級再多一個效果；Lv.13+ 資深熟練全招式威力與補血 +8% */
+const SKTOP = 4, skOf = l => Math.min(SKTOP, 1 + Math.floor(l / 3)), skl = u => u && u.side === 'p' ? skOf(u.lv) : 1, top4 = u => skl(u) >= SKTOP, vetOf = u => u && u.side === 'p' && u.lv >= 13 ? 1.08 : 1;
 const MAXFX = { paper: '射程 +1', mini: '射程 +1', mail: '射程 +1', launch: '威力再 +15%', finish: '打倒地的敵人再 +25%', slap: '推退 2 格', slam: '打浮空的敵人再 +20%', push: '推開 3 格', heal: '距離 +1', pour: '距離 +1', tea: '範圍 +1', revive: '復活血量變 60%', bottle: '推退 1 格', delay: '射程 +1', slot: '隊友多 1 點行動點', board: '推退 2 格' }, FAR4 = ['paper', 'mini', 'mail', 'heal', 'pour', 'tea', 'delay'], PUSH4 = ['slap', 'push', 'bottle', 'board'];
 const pushOf = (u, s) => (SKILLS[s].push || 0) + (top4(u) && PUSH4.includes(s) ? 1 : 0), pctOf = u => top4(u) ? .6 : SKILLS.revive.pct, slotAp = u => top4(u) ? 4 : 3, skNm = (u, s) => s === 'revive' && u && u.t === 'nuan' ? '強制復燃' : SKILLS[s].name;
 const LID = 2, lidP = z => .3 + .05 * (skl(z) - 1) + ef(z, 'lid'); // 老周隨機擋：2 格內的隊友，機率 30% 起，招式每升一級多 5%
-const spdUp = l => Math.floor((l - 1) / 3), healOf = (k, u) => Math.round(SKILLS[k].heal * (1 + .06 * (u.lv - 1)) * (1 + .08 * (skl(u) - 1)) * (1 + ef(u, 'heal'))), healTx = (k, u, tx) => { if (SKILLS[k].heal) tx = tx.replace(SKILLS[k].heal + ' 血', healOf(k, u) + ' 血'); if (!top4(u)) return tx; // 4 級時，說明裡的數字跟著變
+const spdUp = l => Math.floor((l - 1) / 3), healOf = (k, u) => Math.round(SKILLS[k].heal * (1 + .06 * (u.lv - 1)) * (1 + .08 * (skl(u) - 1)) * (1 + ef(u, 'heal')) * vetOf(u)), healTx = (k, u, tx) => { if (SKILLS[k].heal) tx = tx.replace(SKILLS[k].heal + ' 血', healOf(k, u) + ' 血'); if (!top4(u)) return tx; // 4 級時，說明裡的數字跟著變
   if (FAR4.includes(k)) { const m = SKILLS[k].max; tx = tx.replace(new RegExp(`(^|[^0-9])${m} 格`), (a, p) => p + (m + 1) + ' 格'); } if (PUSH4.includes(k) && SKILLS[k].push) tx = tx.replace(`${SKILLS[k].push} 格`, `${SKILLS[k].push + 1} 格`); if (k === 'revive') tx = tx.replace('40%', '60%'); if (k === 'slot') tx = tx.replace('3 點', '4 點'); return tx; };
 function award(u, v, l) { // 記考績；對手等級比自己高就多拿，低就少拿
   if (!u || u.side !== 'p' || u.x0 == null || u.hp <= 0) return; u.xp = Math.min(NEED[LVMAX - 1], u.xp + Math.round(v * (1 + ef(u, 'xp')) * Math.max(.25, Math.min(1.6, 1 + .2 * (l - u.lv))))); const l1 = lvOf(u.xp); if (l1 <= u.lv) return;
@@ -130,14 +144,160 @@ function award(u, v, l) { // 記考績；對手等級比自己高就多拿，低
 async function showUps() { // 一招打完才宣布升級，不和招式字幕疊在一起
   while (G.ups && G.ups.length) { const { u, tx, line, sk } = G.ups.shift(); if (u.hp <= 0) continue; focus(u); S.win(); if (!FAST) { fx.push({ k: 'beam', x: u.rx, y: u.ry, z: 0, t: performance.now(), d: 1100 }); shake = calm ? 0 : 9; } pop(u, tx, { st: 1, z: 185, s: 32, d: line ? 1700 : 1100 }); if (line) say(u, line); ui(); await wait(line ? 1500 : 800); if (sk) { S.up(); pop(u, sk >= SKTOP ? '招式升到最高級！' : `全部招式升到 ${sk} 級`, { st: 1, z: 185, s: 28, d: 1500 }); await wait(1100); } }
 }
-function settle(win) { // 結算：贏了全留，輸了留一半（每場只結算一次，避免重複發放獎勵）
+function addContrib(u, k, v) {
+  if (!G || !u || u.side !== 'p' || u.x0 == null || !v) return;
+  G.contrib = G.contrib || {};
+  const c = G.contrib[u.t] || (G.contrib[u.t] = { dmg: 0, kill: 0, kills: 0, assist: 0, heal: 0, healAmt: 0, revives: 0, tank: 0, blocks: 0, dmgTaken: 0 });
+  c[k] = (c[k] || 0) + v;
+}
+function largestRemainder(totalInt, weights, keys) {
+  const n = weights.length;
+  if (!n || totalInt <= 0) return new Array(n).fill(0);
+  const wSum = weights.reduce((a, b) => a + b, 0);
+  const cmp = (a, b) => keys[b].score - keys[a].score || keys[a].crewIdx - keys[b].crewIdx;
+  if (wSum <= 0) {
+    const base = Math.floor(totalInt / n), rem = totalInt - base * n, out = new Array(n).fill(base);
+    const idxs = [...Array(n).keys()].sort(cmp);
+    for (let i = 0; i < rem; i++) out[idxs[i]]++;
+    return out;
+  }
+  const exact = weights.map(w => (totalInt * w) / wSum);
+  const floors = exact.map(v => Math.floor(v));
+  const rem = totalInt - floors.reduce((a, b) => a + b, 0);
+  const idxs = [...Array(n).keys()].sort((a, b) => (exact[b] - floors[b]) - (exact[a] - floors[a]) || cmp(a, b));
+  for (let i = 0; i < rem; i++) floors[idxs[i]]++;
+  return floors;
+}
+function contribTags(c) {
+  const items = [];
+  if ((c.dmg || 0) > 0) items.push({ s: 0.5 * c.dmg, tx: `輸出 ${Math.round(c.dmg)}` });
+  if ((c.kill || 0) > 0) items.push({ s: 25 * c.kill, tx: `尾刀 ${c.kills || c.kill}` });
+  if ((c.assist || 0) > 0) items.push({ s: 18 * c.assist, tx: `協同 ${c.assist}` });
+  if ((c.heal || 0) > 0) items.push({ s: c.heal, tx: c.revives && !(c.healAmt > 0) ? `復活 ${c.revives}` : c.healAmt > 0 ? `治療 ${Math.round(c.healAmt)}` : `治療 ${Math.round(c.heal)}` });
+  if ((c.tank || 0) > 0) items.push({ s: c.tank, tx: c.blocks ? `擋傷 ${c.blocks}` : `承傷 ${Math.round(c.dmgTaken || c.tank)}` });
+  items.sort((a, b) => b.s - a.s);
+  return items.length ? items.slice(0, 3).map(x => x.tx) : ['出席開會'];
+}
+function calcStage2Dist({ stage, stageName, stageLv, beatManager, roster, contrib, favor }) {
+  const MAX_XP = NEED[LVMAX - 1];
+  const sorted = [...roster].sort((a, b) => CREW.indexOf(a.t) - CREW.indexOf(b.t));
+  const contribPool = Math.round((180 + 25 * stageLv) * (beatManager ? 1.15 : 1.0));
+  const rows = sorted.map(u => {
+    const c = (contrib && contrib[u.t]) || { dmg: 0, kill: 0, kills: 0, assist: 0, heal: 0, healAmt: 0, revives: 0, tank: 0, blocks: 0, dmgTaken: 0 };
+    const raw = Math.round(0.5 * (c.dmg || 0) + 25 * (c.kill || 0) + 18 * (c.assist || 0) + (c.heal || 0) + (c.tank || 0));
+    const score = Math.max(0, raw) + 15;
+    const xpStart = Math.max(0, Math.min(MAX_XP, Math.floor(u.x0 || 0)));
+    const xpStage1 = Math.max(xpStart, Math.min(MAX_XP, Math.floor(u.xpStage1 != null ? u.xpStage1 : (u.xp || 0))));
+    const battleXp = xpStage1 - xpStart;
+    return { u, c, score, crewIdx: CREW.indexOf(u.t), xpStart, xpStage1, battleXp };
+  });
+  const keys = rows.map(r => ({ score: r.score, crewIdx: r.crewIdx }));
+  const pcts = largestRemainder(100, rows.map(r => r.score), keys);
+  const eligIdxs = rows.map((r, i) => (r.xpStage1 < MAX_XP ? i : -1)).filter(i => i >= 0);
+  const contribAllocs = new Array(rows.length).fill(0);
+  const favorBonus = Math.max(0, Math.floor(favor && favor.bonusPerMember || 0));
+  const favorAllocs = rows.map(r => (r.xpStage1 < MAX_XP ? favorBonus : 0));
+  if (eligIdxs.length > 0 && contribPool > 0) {
+    const equalPool = Math.floor(contribPool * 0.30);
+    const meritPool = contribPool - equalPool;
+    const baseEq = Math.floor(equalPool / eligIdxs.length), remEq = equalPool - baseEq * eligIdxs.length;
+    const eqOrder = [...eligIdxs].sort((a, b) => rows[b].score - rows[a].score || rows[a].crewIdx - rows[b].crewIdx);
+    const eqMap = new Map();
+    for (const i of eligIdxs) eqMap.set(i, baseEq);
+    for (let k = 0; k < remEq; k++) eqMap.set(eqOrder[k], eqMap.get(eqOrder[k]) + 1);
+    const meritList = largestRemainder(meritPool, eligIdxs.map(i => rows[i].score), eligIdxs.map(i => keys[i]));
+    eligIdxs.forEach((idx, j) => { contribAllocs[idx] = eqMap.get(idx) + meritList[j]; });
+  }
+  let mvpIdx = 0;
+  for (let i = 1; i < rows.length; i++) {
+    if (rows[i].score > rows[mvpIdx].score || (rows[i].score === rows[mvpIdx].score && pcts[i] > pcts[mvpIdx])) mvpIdx = i;
+  }
+  const members = rows.map((r, i) => {
+    const cAlloc = contribAllocs[i], fAlloc = favorAllocs[i];
+    const contribApplied = Math.min(cAlloc, Math.max(0, MAX_XP - r.xpStage1));
+    const favorApplied = Math.min(fAlloc, Math.max(0, MAX_XP - r.xpStage1 - contribApplied));
+    const xpAfter = Math.min(MAX_XP, r.xpStage1 + contribApplied + favorApplied);
+    const capped = (cAlloc + fAlloc) - (contribApplied + favorApplied);
+    const lvBefore = lvOf(r.xpStart), lvAfter = lvOf(xpAfter);
+    const rBefore = rankNo(r.u.t, lvBefore), rAfter = rankNo(r.u.t, lvAfter);
+    return {
+      t: r.u.t, name: TYPES[r.u.t].name, portrait: file(r.u.t), alive: r.u.hp > 0,
+      pct: pcts[i], score: r.score, tags: contribTags(r.c),
+      xpStart: r.xpStart, battleXp: r.battleXp, contribXp: contribApplied, favorXp: favorApplied,
+      contribAlloc: cAlloc, favorAlloc: fAlloc, capped, xpAfter,
+      lvBefore, lvAfter, rankBefore: rankOf(r.u.t, lvBefore), rankAfter: rankOf(r.u.t, lvAfter),
+      promoLine: rAfter > rBefore ? (PROMO[r.u.t][rAfter] || '') : '',
+      isMaxBefore: r.xpStart >= MAX_XP, isMaxAfter: xpAfter >= MAX_XP
+    };
+  });
+  return {
+    win: true, stage, stageName, lvMax: LVMAX, need: [...NEED],
+    contribPool, beatManager: !!beatManager,
+    favor: {
+      firstClaim: !!(favor && favor.firstClaim),
+      bossName: (favor && favor.bossName) || '賴經理',
+      delta: Math.round(favor && favor.delta || 0),
+      total: Math.max(-100, Math.min(100, Math.round(favor && favor.total || 0))),
+      bonusPerMember: favorBonus
+    },
+    mvp: members[mvpIdx] ? members[mvpIdx].t : '',
+    members
+  };
+}
+function applyFavorChoice(delta, bossName, firstClaim) {
+  const curFav = Math.max(-100, Math.min(100, Math.round(+STORY.favor || 0)));
+  if (!firstClaim) return { firstClaim: false, bossName, delta: 0, total: curFav, bonusPerMember: 0 };
+  const d = Math.round(+delta || 0);
+  STORY.favor = Math.max(-100, Math.min(100, curFav + d));
+  STORY.qmask = ((Math.floor(+STORY.qmask || 0) | (1 << G.stage)) & 8191) >>> 0;
+  saveStory();
+  if (!FAST) { if (d > 0) S.favorUp(); else if (d < 0) S.favorDown(); }
+  const bonusPerMember = Math.max(0, (d > 0 ? d : 0) + Math.floor(Math.max(0, STORY.favor) * 0.25));
+  return { firstClaim: true, bossName, delta: d, total: STORY.favor, bonusPerMember };
+}
+function settleBase(win) { // 第 1 段結算：贏了全留，輸了留一半（每場只結算一次，避免重複發放獎勵）
   if (!G || G.settled) return;
   G.settled = true;
   if (!G.statsRecorded) { G.statsRecorded = true; G.statsId = G.statsId || (G.stage + '-' + Date.now() + '-' + Math.random().toString(36).slice(2)); SAVE.recordStats(G.statsId, { steals: G.stolen || 0, overtime: Math.max(0, G.turn - ST.limit), leave: G.leaveUsed || 0, lids: G.lids || 0, boxes: G.took || 0 }); }
-  G.beat = win && G.his > 0 && G.my > G.his; G.grow = G.units.filter(u => u.x0 != null).map(u => { if (win) { if (G.beat) { const h = u.hp; if (h <= 0) u.hp = 1; award(u, 15, ST.lv); if (h <= 0) u.hp = 0; } const h = u.hp; if (h <= 0) u.hp = 1; award(u, h > 0 ? 35 : 18, ST.lv); if (h <= 0) u.hp = 0; } let x = win ? u.xp : u.x0 + Math.floor((u.xp - u.x0) / 2); if (win && !G.stage && u.t === 'fu') x = Math.max(x, NEED[1]); x = Math.max(x, teamX(u.t)); TEAM[u.t] = x; return { t: u.t, a: u.x0, b: x }; }); saveTeam(); if (win) for (const i in G.used || {}) BAG.it[i] = Math.max(0, BAG.it[i] - G.used[i]); G.used = {}; G.coin = 0; G.got = []; if (win) { G.coin = Math.max(20, G.my + (G.credit || 0)); BAG.coin += G.coin; G.got = gift(done().includes(G.stage) ? 1 : 2).concat(G.bi || []); for (const i of G.got) BAG.it[i]++; } saveBag(); if (win && G.loot.length) { BAG.own.push(...G.loot); BAG.nw.push(...G.loot); saveBag(); }
+  G.beat = win && G.his > 0 && G.my > G.his;
+  G.grow = G.units.filter(u => u.x0 != null).map(u => {
+    if (win) {
+      if (G.beat) { const h = u.hp; if (h <= 0) u.hp = 1; award(u, 15, ST.lv); if (h <= 0) u.hp = 0; }
+      const h = u.hp; if (h <= 0) u.hp = 1; award(u, h > 0 ? 35 : 18, ST.lv); if (h <= 0) u.hp = 0;
+    }
+    let x = win ? u.xp : u.x0 + Math.floor((u.xp - u.x0) / 2);
+    if (win && !G.stage && u.t === 'fu') x = Math.max(x, NEED[1]);
+    x = Math.min(NEED[LVMAX - 1], Math.max(x, teamX(u.t)));
+    u.xpStage1 = x; u.xpBattle = x - u.x0;
+    TEAM[u.t] = x;
+    return { t: u.t, a: u.x0, b: x };
+  });
+  saveTeam();
+  if (win) for (const i in G.used || {}) BAG.it[i] = Math.max(0, BAG.it[i] - G.used[i]);
+  G.used = {}; G.coin = 0; G.got = [];
+  if (win) { G.coin = Math.max(20, G.my + (G.credit || 0)); BAG.coin += G.coin; G.got = gift(done().includes(G.stage) ? 1 : 2).concat(G.bi || []); for (const i of G.got) BAG.it[i]++; }
+  saveBag();
+  if (win && G.loot.length) { BAG.own.push(...G.loot); BAG.nw.push(...G.loot); saveBag(); }
+}
+const settle = settleBase;
+function applyStage2Bonus(favorInfo) { // 第 2 段結算：僅勝利觸發，單場冪等一次落盤
+  if (!G || G.over !== 'win' || G.stage2Applied) return G && G.xpDist || null;
+  G.stage2Applied = true;
+  const roster = G.units.filter(u => u.x0 != null);
+  const distPayload = calcStage2Dist({ stage: G.stage, stageName: ST.name, stageLv: ST.lv, beatManager: G.beat, roster, contrib: G.contrib || {}, favor: favorInfo });
+  for (const m of distPayload.members) {
+    const u = roster.find(x => x.t === m.t);
+    if (u) { u.xp = m.xpAfter; u.lv = m.lvAfter; }
+    TEAM[m.t] = Math.min(NEED[LVMAX - 1], Math.max(teamX(m.t), m.xpAfter));
+  }
+  saveTeam();
+  G.grow = distPayload.members.map(m => ({ t: m.t, a: m.xpStart, b: m.xpAfter }));
+  G.xpDist = distPayload;
+  return distPayload;
 }
 function mk(t, side, x, y, wt) {
   const d = TYPES[t], x0 = side === 'p' ? teamX(t) : null, l = side === 'p' ? lvOf(x0) : side === 'e' ? ST.lv : 1, q = stat(t, side, l);
+  if (t === 'king' && ST && ST.bossHpAdd) q.max += ST.bossHpAdd;
   return { id: ++uid, t, side, x, y, ...q, hp: q.max, x0, xp: x0, ap: RULE.ap, st: 'ok', wt: wt || d.wt || null, spd: (wt ? WSPD[wt] : d.spd) + (side === 'p' ? spdUp(l) + plus(t, 'spd') : 0), fx: side === 'p' ? fxOf(t) : null, shield: side === 'p' && fxOf(t).guard ? 1 : 0, combo: 0, boss: t === 'te' || t === 'king' || t === 'mgr' ? 1 : 0, dir: side === 'e' ? [-1, 0] : [1, 0], rx: x, ry: y, rz: 0 };
 }
 let terrainRev = 0;
@@ -145,7 +305,7 @@ function size() { ST = STAGES[G.stage]; W = G.map[0].length; H = G.map.length; M
 const zhouSk = got => got ? ['paper', 'push', 'pour'] : ['paper', 'push']; // 阿暖離職時把滅火器留給老周
 function fresh(n = G ? G.stage : 0) {
   uid = 0; const q = STAGES[n], o = q.o.split('\n');
-  G = { stage: n, map: q.m.split('\n').map(l => [...l].map(Number)), props: {}, spec: {}, fg: RULE.fg0, coop: (() => { try { return localStorage.getItem('bgzj.coop') === '1'; } catch { return false; } })(), turn: 1, queue: [], cur: 0, over: null, settled: false, my: 0, his: 0, hisx: 0, stolen: 0, leaveUsed: 0, statsId: Date.now() + '-' + Math.random().toString(36).slice(2), statsRecorded: false, warnCells: [], kingOrigin: null, bestQuote: null, actor: null, best: 0, cuts: {}, back: 0, link: null, stats: { fall: 0 }, units: [] };
+  G = { stage: n, map: q.m.split('\n').map(l => [...l].map(Number)), props: {}, spec: {}, fg: RULE.fg0, coop: (() => { try { return localStorage.getItem('bgzj.coop') === '1'; } catch { return false; } })(), turn: 1, queue: [], cur: 0, over: null, settled: false, stage2Applied: false, xpDist: null, contrib: {}, firstClear13: false, my: 0, his: 0, hisx: 0, stolen: 0, leaveUsed: 0, statsId: Date.now() + '-' + Math.random().toString(36).slice(2), statsRecorded: false, warnCells: [], kingOrigin: null, bestQuote: null, actor: null, best: 0, cuts: {}, back: 0, link: null, stats: { fall: 0 }, units: [] };
   const later = []; ST = q; TYPES.zhou.skills = zhouSk(n >= QUIT);
   o.forEach((l, y) => [...l].forEach((c, x) => {
     if (OBJ[c]) G.props[key(x, y)] = OBJ[c]; else if ('megks'.includes(c)) G.spec[key(x, y)] = c;
@@ -153,9 +313,9 @@ function fresh(n = G ? G.stage : 0) {
     else if (c === 'B') later.push([q.boss ? 'king' : n === STAGES.length - 1 ? 'mgr' : 'te', 'e', x, y]); else if ('abc'.includes(c)) later.push(['dan', 'e', x, y, '刀劍槍'['abc'.indexOf(c)]]);
   }));
   const rank = CREW; later.sort((a, b) => (rank.indexOf(a[0]) + 9) % 9 - (rank.indexOf(b[0]) + 9) % 9); G.units = later.map(a => mk(...a)); G.fg = Math.min(RULE.fg, G.fg + G.units.reduce((n, u) => n + ef(u, 'fg'), 0));
-  G.loot = []; G.box = []; size(); favor(); setBox();
+  G.loot = []; G.box = []; size(); applyNext(); setBox();
 }
-function favor() { // 把上一戰的選擇套進這一戰
+function applyNext() { // 把上一戰的選擇套進這一戰
   const q = NEXT; G.nx = q; if (!q) return; const u = t => G.units.find(v => v.t === t && v.side === 'p');
   if (q.fg) G.fg = Math.min(RULE.fg, G.fg + q.fg); for (const t of q.guard || []) if (u(t)) u(t).shield = 1; for (const t in q.atk || {}) if (u(t)) u(t).atk += q.atk[t];
   const ds = G.units.filter(v => v.t === 'dan');
@@ -182,7 +342,7 @@ const gap = (s, a, x, y) => SKILLS[s].diag ? Math.max(Math.abs(a.x - x), Math.ab
 const rng = (a, s, x, y) => (G.dark && SKILLS[s].far && s !== 'team' ? Math.ceil(SKILLS[s].max / 2) : SKILLS[s].max) + (SKILLS[s].far && SKILLS[s].mult && s !== 'team' ? ef(a, 'far') : 0) + (s === 'heal' ? ef(a, 'hr') : 0) + (top4(a) && FAR4.includes(s) ? 1 : 0) + (s === 'paper' || s === 'mini' ? Math.max(0, ht(a.x, a.y) - ht(x, y)) : 0);
 function canHit(a, s, t) { const d = gap(s, a, t.x, t.y); return d >= SKILLS[s].min && d <= rng(a, s, t.x, t.y) && Math.abs(ht(a.x, a.y) - ht(t.x, t.y)) <= (SKILLS[s].far ? 9 : 2); }
 function dmg(a, t, s) {
-  const k = SKILLS[s], mx = top4(a); let m = k.mult * (s === 'team' ? 1 : 1 + .06 * (skl(a) - 1)) * (mx && s === 'launch' ? 1.15 : 1) * (mx && s === 'slam' && t.st === 'air' ? 1.2 : 1) * (mx && s === 'finish' && t.st === 'down' ? 1.25 : 1); const why = [];
+  const k = SKILLS[s], mx = top4(a); let m = k.mult * (s === 'team' ? 1 : 1 + .06 * (skl(a) - 1)) * vetOf(a) * (mx && s === 'launch' ? 1.15 : 1) * (mx && s === 'slam' && t.st === 'air' ? 1.2 : 1) * (mx && s === 'finish' && t.st === 'down' ? 1.25 : 1); const why = [];
   if (a.pep) { m *= 1.3; why.push('精神來了'); }
   if (k.air && t.st === 'air') { m *= k.air; why.push('空中'); }
   const gm = 1 + (t.st === 'air' ? ef(a, 'air') : 0) + (t.st === 'down' ? ef(a, 'down') : 0) + (t.boss ? ef(a, 'boss') : 0) + (ht(a.x, a.y) > ht(t.x, t.y) ? ef(a, 'high') : 0); if (gm > 1) { m *= gm; why.push('裝備'); }
@@ -211,7 +371,7 @@ function lidFor(t) { // 隊友被打時，老周在 2 格內就有機會用鍋�
 const noteQuote = (prio, tx) => { if (G && tx && (!G.bestQuote || prio >= G.bestQuote.prio)) G.bestQuote = { prio, tx }; };
 const LIDSAY = ['蓋著，沒事。', '這個鍋，蓋起來。', '先別掀開。', '我們總務有蓋子。'];
 async function lidBlock(z, a, t) { // 鍋蓋飛過去擋在隊友前面，再彈回來
-  G.lids = (G.lids || 0) + 1; const v = [Math.sign(a.x - t.x), Math.sign(a.y - t.y)], c = { k: 'lid', p0: scr(z.rx, z.ry, zOf(z) + 50), p1: scr(t.rx + v[0] * .35, t.ry + v[1] * .35, zOf(t) + 50 + t.rz), p: 0, t: performance.now(), d: 9e9 };
+  G.lids = (G.lids || 0) + 1; addContrib(z, 'tank', 25); addContrib(z, 'blocks', 1); const v = [Math.sign(a.x - t.x), Math.sign(a.y - t.y)], c = { k: 'lid', p0: scr(z.rx, z.ry, zOf(z) + 50), p1: scr(t.rx + v[0] * .35, t.ry + v[1] * .35, zOf(t) + 50 + t.rz), p: 0, t: performance.now(), d: 9e9 };
   const lidLine = LIDSAY[(G.lids - 1) % LIDSAY.length]; say(z, lidLine); noteQuote(2, '老周：「' + lidLine + '」'); if (!FAST) fx.push(c); await tween(130, p => c.p = out3(p)); S.clang(); shake = calm ? 0 : 7; c.hit = performance.now(); pop(t, '鍋蓋擋下！', { st: 1, z: 150, s: 30, d: 1200 }); award(z, 5, ST.lv);
   await freeze(80); await wait(380); await tween(190, p => c.p = 1 - p); fx = fx.filter(e => e !== c); await wait(200); await showUps();
 }
@@ -263,7 +423,22 @@ function boom(u, big) { if (FAST) return; if (!calm) shake = big ? 13 : 6; fx.pu
 let ac = null;
 function snd(f, d, type, v, to) { if (!ac || FAST) return; try { const o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime; o.type = type; o.frequency.setValueAtTime(Math.max(1, f), t); if (to) o.frequency.exponentialRampToValueAtTime(Math.max(1, to), t + d); g.gain.setValueAtTime(Math.max(.001, v), t); g.gain.exponentialRampToValueAtTime(.001, t + d); o.connect(g).connect(ac.destination); o.start(); o.stop(t + d); } catch {} }
 const jit = () => .92 + Math.random() * .16; // 重複的音效每次音高差 ±8%
-const S = { hit: b => { const j = jit(); snd(150 * j, .16, 'square', .16, 45 * j); snd(900 * j, .05, 'sawtooth', .07, 200 * j); if (b) snd(70 * j, .3, 'sine', .3, 30); }, up: () => { const j = jit(); snd(240 * j, .3, 'triangle', .2, 950 * j); }, step: () => snd(330 * jit(), .04, 'triangle', .05), clang: () => { const j = jit(); snd(1180 * j, .5, 'triangle', .16, 1120 * j); snd(1790 * j, .38, 'sine', .1, 1740 * j); snd(260 * j, .1, 'square', .12, 120); }, boom: () => { snd(110, .34, 'sawtooth', .16, 32); snd(60, .4, 'sine', .3, 28); }, spray: () => { for (let i = 0; i < 7; i++) setTimeout(() => snd(2600 + Math.random() * 2600, .07, 'sawtooth', .02, 1500), i * 45); }, stamp: () => { const j = jit(); snd(90 * j, .28, 'square', .25, 35 * j); }, tap: () => { const j = jit(); snd(1500 * j, .028, 'square', .035, 700); snd(210 * j, .05, 'triangle', .11, 120); }, deny: () => { snd(130, .09, 'sine', .22, 95); setTimeout(() => snd(118, .1, 'sine', .18, 85), 85); }, win: () => [523, 659, 784].forEach((f, i) => setTimeout(() => snd(f, .25, 'triangle', .16), i * 130)) };
+const S = {
+  hit: b => { const j = jit(); snd(150 * j, .16, 'square', .16, 45 * j); snd(900 * j, .05, 'sawtooth', .07, 200 * j); if (b) snd(70 * j, .3, 'sine', .3, 30); },
+  up: () => { const j = jit(); snd(240 * j, .3, 'triangle', .2, 950 * j); },
+  step: () => snd(330 * jit(), .04, 'triangle', .05),
+  clang: () => { const j = jit(); snd(1180 * j, .5, 'triangle', .16, 1120 * j); snd(1790 * j, .38, 'sine', .1, 1740 * j); snd(260 * j, .1, 'square', .12, 120); },
+  boom: () => { snd(110, .34, 'sawtooth', .16, 32); snd(60, .4, 'sine', .3, 28); },
+  spray: () => { for (let i = 0; i < 7; i++) setTimeout(() => snd(2600 + Math.random() * 2600, .07, 'sawtooth', .02, 1500), i * 45); },
+  stamp: () => { const j = jit(); snd(90 * j, .28, 'square', .25, 35 * j); },
+  tap: () => { const j = jit(); snd(1500 * j, .028, 'square', .035, 700); snd(210 * j, .05, 'triangle', .11, 120); },
+  deny: () => { snd(130, .09, 'sine', .22, 95); setTimeout(() => snd(118, .1, 'sine', .18, 85), 85); },
+  win: () => [523, 659, 784].forEach((f, i) => setTimeout(() => snd(f, .25, 'triangle', .16), i * 130)),
+  favorUp: () => { snd(523, .14, 'triangle', .16, 659); setTimeout(() => snd(784, .22, 'triangle', .18, 880), 110); },
+  favorDown: () => { snd(260, .16, 'sine', .18, 210); setTimeout(() => snd(185, .24, 'sine', .16, 140), 120); },
+  xpTick: (() => { let last = 0; return () => { const now = performance.now(); if (now - last < 58) return; last = now; snd(660 * jit(), .035, 'triangle', .07, 740); }; })(),
+  levelUp: () => [523, 659, 784, 1046].forEach((f, i) => setTimeout(() => snd(f, .24, 'triangle', .16), i * 95))
+};
 let cutEnd = null;
 async function cutin(u, name, always) {
   if (FAST || !cutOn || calm) return;
@@ -283,8 +458,15 @@ async function walk(u, path) {
   const e = path[path.length - 1]; u.x = u.rx = e[0]; u.y = u.ry = e[1]; u.rz = 0; u.lz = null; squash(u, 1.07, 140); onStep(u); await openNear(u);
 }
 async function hurt(t, n, by, o = {}) {
+  const actual = Math.min(t.hp, Math.max(0, n));
   t.hp = Math.max(0, t.hp - n); pop(t, '−' + n, { c: o.big ? '#F0A500' : t.side === 'p' ? '#FF7A6B' : '#fff', s: o.big ? 44 : 31, d: o.big ? 900 : 760, arc: 1 }); boom(t, o.big); S.hit(o.big); t.hitT = performance.now(); squash(t, o.big ? 1.24 : 1.15); await freeze(o.big ? 80 : 45);
-  if (t.side === 'e' && by === 'p') award(G.actor, 6 + (t.hp <= 0 ? t.boss ? 80 : 30 : 0), t.lv);
+  if (t.side === 'e' && by === 'p') {
+    award(G.actor, 6 + (t.hp <= 0 ? t.boss ? 80 : 30 : 0), t.lv);
+    if (actual > 0) addContrib(G.actor, 'dmg', actual);
+    if (t.hp <= 0 && actual > 0) { addContrib(G.actor, 'kill', t.boss ? 3 : 1); addContrib(G.actor, 'kills', 1); }
+  } else if (t.side === 'p' && actual > 0) {
+    addContrib(t, 'tank', actual * 0.4); addContrib(t, 'dmgTaken', actual);
+  }
   if (t.hp <= 0) {
     if (t.t === 'king') { G.warnCells = []; G.kingOrigin = null; }
     if (t.side === 'e') { const v = t.boss ? 30 : 10; if (by === 'm') { const q = t.boss ? 80 : 30; G.stolen = (G.stolen || 0) + 1; G.his += v; G.hisx += q; pop(t, `考績 ${q} 點，賴經理拿走`, { z: 150, s: 24, st: 1, d: 1500 }); } else { G.my += v; gain(1); if (!t.boss && !o.safe && !ef(G.actor, 'lock')) G.kr = t; } }
@@ -319,7 +501,7 @@ async function knock(t, dx, dy, n, by = 'p') {
 }
 const AIR = 62;
 async function teamUp(a, t) {
-  a.ap -= RULE.cost; G.fg = 0; undo = null; await cutin(a, '全員連署', true); say(a, SKILLS.team.line);
+  a.ap -= RULE.cost; G.fg = 0; undo = null; addContrib(a, 'assist', 2); for (const u of mates()) if (u !== a) addContrib(u, 'assist', 1); await cutin(a, '全員連署', true); say(a, SKILLS.team.line);
   for (const u of mates()) { if (t.hp <= 0) break; G.actor = u; const p0 = scr(u.rx, u.ry, zOf(u) + 60), o = { k: u.t === 'chen' ? 'rocket' : 'ball', big: 1, p0, p: 0, t: performance.now(), d: 9e9, p1: scr(t.rx, t.ry, zOf(t) + 50 + t.rz) }; S.up();
     if (u.t === 'fu') { const L = Math.max(1, dist(u, t)), i = (t.x - u.x) / L, j = (t.y - u.y) / L; u.dir = [t.x - u.x, t.y - u.y]; await tween(190, p => { const q = Math.sin(p * Math.PI) * .5; u.rx = u.x + i * q; u.ry = u.y + j * q; }); } // 阿福不丟紙，揮尺
     else { if (!FAST) fx.push(o); await tween(190, p => o.p = p); fx = fx.filter(e => e !== o); }
@@ -330,10 +512,10 @@ async function teamUp(a, t) {
 }
 async function attack(a, t0, s, free) {
   if (s === 'team') return teamUp(a, t0);
-  const k = SKILLS[s], t = guard(a, t0); if (!free) a.ap -= RULE.cost; undo = null; G.actor = a.side === 'p' ? a : null;
+  const k = SKILLS[s], t = guard(a, t0); if (!free) a.ap -= RULE.cost; else if (a.side === 'p') addContrib(a, 'assist', 1); undo = null; G.actor = a.side === 'p' ? a : null;
   if (t !== a) a.dir = [t.x - a.x, t.y - a.y];
   if (a.side === 'p') { if (!free) await cutin(a, k.name); shout(a, s); }
-  if (t !== t0) { pop(t, '老周擋刀！', { z: 130 }); }
+  if (t !== t0) { addContrib(t, 'tank', 15); addContrib(t, 'blocks', 1); pop(t, '老周擋刀！', { z: 130 }); }
   const lid = a.side !== 'p' && lidFor(t);
   // 出手
   { const v = [Math.sign(t.x - a.x), Math.sign(t.y - a.y)]; squash(a, .92, 200); await tween(115, p => { const q = out3(p) * .15; a.rx = a.x - v[0] * q; a.ry = a.y - v[1] * q; }); } // 預備：先往後收
@@ -349,7 +531,7 @@ async function attack(a, t0, s, free) {
     if (k.slam && wasAir) { await tween(110, p => t.rz = AIR * (1 - p * p)); t.st = 'down'; squash(t, 1.25, 200); boom(t, 1); pop(t, '倒地', { z: 120 }); }
     if (pushOf(a, s)) await knock(t, Math.sign(t.x - a.x), Math.sign(t.y - a.y), pushOf(a, s) + ef(a, 'push'));
   }
-  if (k.delay && t.hp > 0) { if (t.off) pop(t, '已經改過一次', { z: 130, s: 20 }); else { t.late = 1; pop(t, '改期！', { z: 160, s: 30, st: 1, d: 1300 }); } }
+  if (k.delay && t.hp > 0) { if (t.off) pop(t, '已經改過一次', { z: 130, s: 20 }); else { t.late = 1; if (a.side === 'p') addContrib(a, 'assist', 1); pop(t, '改期！', { z: 160, s: 30, st: 1, d: 1300 }); } }
   if (k.guard) a.shield = 1;
   await wait(230); ui();
   if (a.side === 'p' && !free) {
@@ -457,7 +639,7 @@ function onStep(u) { if (u.side === 'p' && ST.rule === 'pass' && !G.pass && G.sp
 const boxNear = u => (G.box || []).find(b => dist(b, u) === 1 && Math.abs(ht(b.x, b.y) - ht(u.x, u.y)) <= 2);
 function dropBox(b) { G.box = G.box.filter(q => q !== b); delete G.props[key(b.x, b.y)]; order3 = null; }
 function roll() { // 關卡越後面，稀有的機率越高；六成五先給還沒有的
-  const w = ST.lv < 4 ? [.7, .28] : ST.lv < 7 ? [.4, .48] : [.15, .55], x = Math.random(), r = x < w[0] ? 0 : x < w[0] + w[1] ? 1 : 2, all = Object.keys(GEAR).filter(i => GEAR[i].r === r && (GEAR[i].who !== 'nuan' || G.stage < QUIT) && (GEAR[i].who !== 'qing' || G.stage >= JOIN - 2)), nw = all.filter(i => !BAG.own.includes(i) && !G.loot.includes(i)); return pickOne(nw.length && Math.random() < .65 ? nw : all);
+  const w = ST.lv < 5 ? [.7, .28] : ST.lv < 9 ? [.4, .48] : [.15, .55], x = Math.random(), r = x < w[0] ? 0 : x < w[0] + w[1] ? 1 : 2, all = Object.keys(GEAR).filter(i => GEAR[i].r === r && (GEAR[i].who !== 'nuan' || G.stage < QUIT) && (GEAR[i].who !== 'qing' || G.stage >= JOIN - 2)), nw = all.filter(i => !BAG.own.includes(i) && !G.loot.includes(i)); return pickOne(nw.length && Math.random() < .65 ? nw : all);
 }
 async function openNear(u) {
   if (u.side !== 'p' || u.hp <= 0) return; let b;
@@ -488,11 +670,11 @@ async function spray(a, us) { // 滅火器噴白霧
 }
 async function care(a, t, s = 'heal') { // 補一個人：阿暖的情緒降溫、老周的補噴一下
   a.ap -= RULE.cost; undo = null; await cutin(a, SKILLS[s].name); shout(a, s); await spray(a, [t]);
-  const n = Math.min(healOf(s, a), t.max - t.hp); t.hp += n; award(a, 10, ST.lv); pop(t, '+' + n, { c: '#2f7d5c', s: 32 }); await wait(500); await showUps();
+  const n = Math.min(healOf(s, a), t.max - t.hp); t.hp += n; award(a, 10, ST.lv); if (n > 0) { addContrib(a, 'heal', n * 0.5); addContrib(a, 'healAmt', n); } pop(t, '+' + n, { c: '#2f7d5c', s: 32 }); await wait(500); await showUps();
 }
 async function tea(a) { // 全區滅火：範圍內全隊補血
   const us = teaFor(a); a.ap -= RULE.cost; a.tea = 1; undo = null; await cutin(a, SKILLS.tea.name); shout(a, 'tea'); await spray(a, us);
-  for (const t of us) { const n = Math.min(healOf('tea', a), t.max - t.hp); t.hp += n; award(a, 5, ST.lv); pop(t, '+' + n, { c: '#2f7d5c', s: 30 }); await wait(120); }
+  for (const t of us) { const n = Math.min(healOf('tea', a), t.max - t.hp); t.hp += n; award(a, 5, ST.lv); if (n > 0) { addContrib(a, 'heal', n * 0.5); addContrib(a, 'healAmt', n); } pop(t, '+' + n, { c: '#2f7d5c', s: 30 }); await wait(120); }
   await wait(450); await showUps();
 }
 function link(t) { // 連攜：點頭像就排到下一位，再點一次取消
@@ -515,9 +697,9 @@ async function useItem(id, t) {
   try {
     a.ap -= I.ap; G.used = G.used || {}; G.used[id] = (G.used[id] || 0) + 1; ui(); say(a, pickOne(I.say)); pop(a, I.n, { st: 1, z: 165, s: 24, d: 1100 }); await wait(420);
     const cure = (u, k) => { const n = Math.min(Math.round(u.max * k), u.max - u.hp); u.hp += n; pop(u, '+' + n, { c: '#2f7d5c', s: 32 }); };
-    if (id === 'drink') { S.up(); cure(t, .4); t.pep = 1; pop(t, '精神來了！', { st: 1, z: 150, d: 1200 }); } if (id === 'lunch') { S.up(); for (const u of live('p')) if (dist(u, a) <= I.r && u.hp < u.max) { cure(u, .25); await wait(110); } gain(1); pop(a, '協同 +1', { z: 130 }); }
-    if (id === 'coffee') { a.ap += 2; a.cof = 1; a.run = (a.run || 0) + 2; S.up(); pop(a, '行動點 +2', { z: 130 }); pop(a, '手速爆發！', { st: 1, z: 165, d: 1200 }); } if (id === 'leave') { G.leaveUsed = (G.leaveUsed || 0) + 1; t.shield = t.sub = 1; S.step(); pop(t, '准假', { st: 1, z: 150 }); }
-    if (id === 'recall') { const [x, y] = spot(t); Object.assign(t, { x, y, rx: x, ry: y, rz: 0, lz: null, st: 'ok', shield: 0, sub: 0, pep: 0, run: 0, late: 0, combo: 0, hp: Math.round(t.max * .5) }); G.back++; S.win(); await tween(420, p => { t.fade = p; t.rz = 60 * (1 - p); }); t.rz = 0; boom(t); say(t, '我不是在休息嗎？'); G.link = null; G.queue = [t.id, ...G.queue.filter(i => i !== t.id)]; pop(t, '立刻上工！', { st: 1, z: 160, d: 1300 }); await wait(500); }
+    if (id === 'drink') { addContrib(a, 'assist', 1); S.up(); cure(t, .4); t.pep = 1; pop(t, '精神來了！', { st: 1, z: 150, d: 1200 }); } if (id === 'lunch') { addContrib(a, 'assist', 1); S.up(); for (const u of live('p')) if (dist(u, a) <= I.r && u.hp < u.max) { cure(u, .25); await wait(110); } gain(1); pop(a, '協同 +1', { z: 130 }); }
+    if (id === 'coffee') { addContrib(a, 'assist', 1); a.ap += 2; a.cof = 1; a.run = (a.run || 0) + 2; S.up(); pop(a, '行動點 +2', { z: 130 }); pop(a, '手速爆發！', { st: 1, z: 165, d: 1200 }); } if (id === 'leave') { addContrib(a, 'assist', 1); G.leaveUsed = (G.leaveUsed || 0) + 1; t.shield = t.sub = 1; S.step(); pop(t, '准假', { st: 1, z: 150 }); }
+    if (id === 'recall') { addContrib(a, 'heal', 30); addContrib(a, 'revives', 1); const [x, y] = spot(t); Object.assign(t, { x, y, rx: x, ry: y, rz: 0, lz: null, st: 'ok', shield: 0, sub: 0, pep: 0, run: 0, late: 0, combo: 0, hp: Math.round(t.max * .5) }); G.back++; S.win(); await tween(420, p => { t.fade = p; t.rz = 60 * (1 - p); }); t.rz = 0; boom(t); say(t, '我不是在休息嗎？'); G.link = null; G.queue = [t.id, ...G.queue.filter(i => i !== t.id)]; pop(t, '立刻上工！', { st: 1, z: 160, d: 1300 }); await wait(500); }
     if (id === 'shred') { if (!FAST) { const o = { k: 'ball', p0: scr(a.rx, a.ry, zOf(a) + 60), p1: scr(t.rx, t.ry, zOf(t) + 40), p: 0, t: performance.now(), d: 9e9 }; fx.push(o); S.up(); await tween(330, p => o.p = p); fx = fx.filter(e => e !== o); } G.actor = a; const c = [t.x, t.y]; for (const u of live('e').filter(u => Math.abs(u.x - c[0]) + Math.abs(u.y - c[1]) <= 1)) { let d = hurtBy(id); if (u.vuln) { d = Math.round(d * 1.25); u.vuln = 0; } await hurt(u, d, 'p', { big: 1 }); } if (t.hp > 0) { const z = t.rz; t.st = 'air'; S.up(); pop(t, '炸飛！', { z: 205, s: 34, st: 1, d: 1300 }); await tween(300, p => t.rz = z + (AIR - z) * out3(p)); } }
     await wait(450); await showUps();
     if (await fin()) { locked = false; return; }
@@ -538,10 +720,10 @@ function drawItems() {
 }
 const slotFor = a => live('p').filter(u => u !== a && canHit(a, 'slot', u) && u.t !== 'qing');
 async function slotIn(a, t) { // 插個行程：隊友排到下一位，3 點行動；同一人每回合一次
-  a.ap -= costOf('slot'); a.slot = 1; undo = null; if (G.link) G.link = null; await cutin(a, SKILLS.slot.name); shout(a, 'slot'); S.up(); t.extra = slotAp(a); G.queue = [t.id, ...G.queue.filter((i, n) => i !== t.id)]; if (!t.done) G.queue.splice(1 + Math.min(1, G.queue.length - 1), 0, t.id); pop(t, '再動一次！', { st: 1, z: 160, d: 1300 }); award(a, 10, ST.lv); await wait(600); await showUps();
+  a.ap -= costOf('slot'); a.slot = 1; undo = null; if (G.link) G.link = null; addContrib(a, 'assist', 2); await cutin(a, SKILLS.slot.name); shout(a, 'slot'); S.up(); t.extra = slotAp(a); G.queue = [t.id, ...G.queue.filter((i, n) => i !== t.id)]; if (!t.done) G.queue.splice(1 + Math.min(1, G.queue.length - 1), 0, t.id); pop(t, '再動一次！', { st: 1, z: 160, d: 1300 }); award(a, 10, ST.lv); await wait(600); await showUps();
 }
 async function revive(a, t) {
-  a.ap -= SKILLS.revive.cost; undo = null; await cutin(a, skNm(a, 'revive'), true); shout(a, 'revive'); const [x, y] = spot(t);
+  a.ap -= SKILLS.revive.cost; undo = null; addContrib(a, 'heal', 30); addContrib(a, 'revives', 1); await cutin(a, skNm(a, 'revive'), true); shout(a, 'revive'); const [x, y] = spot(t);
   Object.assign(t, { x, y, rx: x, ry: y, rz: 0, lz: null, st: 'ok', shield: 0, combo: 0, hp: Math.round(t.max * pctOf(a)) }); G.back++; award(a, 25, ST.lv);
   S.win(); await tween(420, p => { t.fade = p; t.rz = 60 * (1 - p); }); t.rz = 0; boom(t); pop(t, '銷假上班', { st: 1, z: 160, s: 28, d: 1300 }); say(t, '我不是在休息嗎？'); await wait(700); await showUps();
 }
@@ -629,8 +811,44 @@ async function enemy(e) {
 async function fin() {
   if (want) { redo(); return true; }
   if (G && G.over) return true;
-  const r = checkEnd(); if (!r) return false; G.over = r; busy = true; settle(r === 'win'); SAVE.drop(); ui(); await wait(500);
-  if (r === 'win') { S.win(); clear(G.stage); NEXT = null; saveNext(); if (!FAST) { if (G.stage < STAGES.length - 1) await clip('c' + (G.stage + 1)); if (!G.stage) await meeting(); else { await talk(G.stage === STAGES.length - 1 ? ST.win.concat(FINALE[STORY.sign === 'li' ? 'li' : 'fu']) : ST.win); await after(); if (G.stage === STAGES.length - 1) { await finale(); if (typeof showEndingMemorial === 'function') showEndingMemorial(); else result('全部過關：阿福經理，上任第一天', '公司倒了。不過離職證明上，職稱寫的是「經理」。'); } else result(ST.name + '，過關', ''); } } } else if (!FAST) result('全員倒下', '全隊請假，工作還在。這次沒人搶功勞，只剩鍋。');
+  const r = checkEnd(); if (!r) return false; G.over = r; busy = true; settleBase(r === 'win'); SAVE.drop(); ui(); await wait(500);
+  if (r === 'win') {
+    const firstClaim = !((STORY.qmask || 0) & (1 << G.stage));
+    G.firstClear13 = G.stage === STAGES.length - 1 && !done().includes(G.stage);
+    S.win(); clear(G.stage); NEXT = null; saveNext();
+    if (FAST) {
+      if (G.stage === QUIT - 1) farewell();
+      const fastDelta = firstClaim ? (typeof window.__fastFavor === 'number' ? window.__fastFavor : 15) : 0;
+      const favorInfo = applyFavorChoice(fastDelta, STAGE_BOSS[G.stage] || '賴經理', firstClaim);
+      applyStage2Bonus(favorInfo);
+      if (typeof XPUI !== 'undefined') await XPUI.show(G.xpDist);
+    } else if (!G.stage) {
+      await clip('c1');
+      if (firstClaim) await meeting();
+      else {
+        const favorInfo = applyFavorChoice(0, '賴經理', false);
+        applyStage2Bonus(favorInfo);
+        if (typeof XPUI !== 'undefined') await XPUI.show(G.xpDist);
+        result(ST.name + '，過關', '');
+      }
+    } else if (G.stage === STAGES.length - 1) {
+      await talk(ST.win);
+      const favorInfo = await after(firstClaim);
+      applyStage2Bonus(favorInfo);
+      if (typeof XPUI !== 'undefined') await XPUI.show(G.xpDist);
+      await talk(FINALE[STORY.sign === 'li' ? 'li' : 'fu']);
+      await finale();
+      if (typeof showEndingMemorial === 'function') showEndingMemorial();
+      else result('全部過關：阿福經理，上任第一天', '公司倒了。不過離職證明上，職稱寫的是「經理」。');
+    } else {
+      await clip('c' + (G.stage + 1));
+      await talk(ST.win);
+      const favorInfo = await after(firstClaim);
+      applyStage2Bonus(favorInfo);
+      if (typeof XPUI !== 'undefined') await XPUI.show(G.xpDist);
+      result(ST.name + '，過關', '');
+    }
+  } else if (!FAST) result('全員倒下', '全隊請假，工作還在。這次沒人搶功勞，只剩鍋。');
   return true;
 }
 
@@ -707,7 +925,7 @@ async function opening() { await clip('open', true); } // 片頭可忽略特寫�
 function firstOpen() { let seen = 1; try { seen = localStorage.getItem('bgzj.open'); localStorage.setItem('bgzj.open', '1'); } catch {} if (!seen && !calm && !$('ttl').hidden) opening(); } // 第一次打開才自動播
 let dlgNext = null, skipping = false;
 function showLine([w, t]) {
-  const d = TYPES[w], im = $('dlg').querySelector('img'), right = w === 'te' || w === 'lai'; im.style.transform = '';
+  const d = TYPES[w], im = $('dlg').querySelector('img'), right = w === 'te' || w === 'lai' || w === 'king' || w === 'mgr'; im.style.transform = '';
   im.src = file(w); im.className = right ? 'r' : ''; im.style.transform = (FACE[w] === 1) === right ? 'scaleX(-1)' : '';
   const nm = $('dlg').querySelector('.nm'); nm.textContent = d.name; const s = document.createElement('small'); s.textContent = d.rank; nm.append(s);
   $('dlg').querySelector('.tx').textContent = t; $('ch').innerHTML = ''; $('dlg').querySelector('.nx').hidden = false; $('dlg').hidden = false;
@@ -731,25 +949,89 @@ chen|交接信我幫妳留底。副本，寄給自己。
 nuan|老周，滅火器留給您。有人火氣大，幫我噴一下。
 zhou|……這個要登記。
 zhou|算了，不用。`);
-const PICKS = { // 過關後的選擇（關卡編號從 0 算）
+const STAGE_BOSS = ['賴經理', '賴經理', '王董特助', '大表單', '賴經理', '賴經理', '王董特助', '王董特助', '賴經理', '大表單', '賴經理', '王董特助', '賴經理'];
+const PICKS = { // 全 13 關統一過關提問（第 1 關整併於 meeting()；第 6/11/12 關保留原選擇與分歧）
+  1: [['lai', '茶水間都在傳部門內鬥，你怎麼回？'], [
+    { t: '「我整理一份進度表，讓大家對齊。」', d: '主管好感 +15', favor: 15, f: () => {}, a: L(`lai|很好，有條理。這就是我要的大方向。
+fu|那進度表我也順便寫好了。`) },
+    { t: '「大家只是討論比較大聲而已。」', d: '主管好感 +5', favor: 5, f: () => {}, a: L(`lai|聲音大沒關係，別傳到王董那邊就好。
+chen|放心，隔音早就壞了。`) },
+    { t: '「傳最兇的好像在您辦公室。」', d: '主管好感 −10', favor: -10, f: () => {}, a: L(`lai|……茶水間的八卦你少聽。
+li|阿福，講話要注意分寸。`) }]],
+  2: [['te', '開了三小時沒結論，這份紀錄怎麼簽？'], [
+    { t: '「拆三項待辦壓交期，我先發出去。」', d: '主管好感 +15', favor: 15, f: () => {}, a: L(`te|不錯，總算有人會收斂。
+chen|交期寫下週五，還是今天？`) },
+    { t: '「先寄草稿，請大家各自補上。」', d: '主管好感 +5', favor: 5, f: () => {}, a: L(`te|行，記得把副本寄給我。
+fu|好，我來整理。`) },
+    { t: '「既然沒結論，就別寄了吧。」', d: '主管好感 −10', favor: -10, f: () => {}, a: L(`te|沒紀錄就等於沒開會，明天重開。
+chen|……我先去訂便當。`) }]],
+  3: [['king', '檔案室缺頁，稽核問起怎麼辦？'], [
+    { t: '「我補上版本號與補件清單。」', d: '主管好感 +15', favor: 15, f: () => {}, a: L(`zhou|這樣歸檔才合規定。
+fu|編號我也貼好了。`) },
+    { t: '「先標註待前手確認。」', d: '主管好感 +5', favor: 5, f: () => {}, a: L(`chen|前手已經離職三年了。
+fu|那註記欄位會很長。`) },
+    { t: '「反正沒人會翻到第四頁。」', d: '主管好感 −10', favor: -10, f: () => {}, a: L(`zhou|稽核永遠從第四頁開始翻。
+li|下次別讓我聽到這句。`) }]],
+  4: [['lai', '停車場差點出事，明天週會怎麼報？'], [
+    { t: '「報經理全程盯場，平安過關。」', d: '主管好感 +15', favor: 15, f: () => {}, a: L(`lai|嗯，你有看到重點。週會簡報放第一頁。
+chen|他在七樓玻璃屋裡盯的。`) },
+    { t: '「照實報告，再補一份防呆流程。」', d: '主管好感 +5', favor: 5, f: () => {}, a: L(`lai|防呆可以寫，事故兩字換成「演練」。
+fu|收到，我改字眼。`) },
+    { t: '「照實報現場沒看到經理。」', d: '主管好感 −10', favor: -10, f: () => {}, a: L(`lai|我在線上待命，那不叫沒看到。
+li|阿福，週會報告先給我過目。`) }]],
   5: [['fu', '（五十元……）'], [
-    { t: '「大家合買一份。」', d: '下一戰開場協同 +1', f: () => promise({ fg: 1 }, '開場協同 +1'), a: L(`chen|分五份，一人十元。
+    { t: '「大家合買一份。」', d: '下一戰開場協同 +1，主管好感 +10', favor: 10, f: () => promise({ fg: 1 }, '開場協同 +1'), a: L(`chen|分五份，一人十元。
 nuan|公司看到你們這麼團結，很感動。`) },
-    { t: '「我先存著。」', d: '下一戰前 2 回合阿福行動點 +1', f: () => promise({ pep: 1 }, '阿福前 2 回合行動點 +1'), a: L(`zhou|存到明年要重新申請。
+    { t: '「我先存著。」', d: '下一戰前 2 回合阿福行動點 +1，主管好感 +0', favor: 0, f: () => promise({ pep: 1 }, '阿福前 2 回合行動點 +1'), a: L(`zhou|存到明年要重新申請。
 fu|那我現在吃。`) }]],
+  6: [['te', '人資剛離職少一人，下週進度會延嗎？'], [
+    { t: '「已排好老周與交接清單，如期交付。」', d: '主管好感 +15', favor: 15, f: () => {}, a: L(`te|有交接清單就好，下週準時驗收。
+zhou|滅火器也在清單上。`) },
+    { t: '「先保核心功能，其他往後排。」', d: '主管好感 +5', favor: 5, f: () => {}, a: L(`te|行，核心不能少，其餘下版補。
+li|我來重排時程。`) },
+    { t: '「不補人，那就一起延吧。」', d: '主管好感 −10', favor: -10, f: () => {}, a: L(`te|這話我會如實轉告王董。
+lai|大家再撐一下，先別講氣話。`) }]],
+  7: [['te', '客戶嫌訪客證等太久，怎麼收尾？'], [
+    { t: '「我建立行前預約與單一窗口清單。」', d: '主管好感 +15', favor: 15, f: () => {}, a: L(`te|這才像專業團隊。下次直接寄給你。
+fu|好，我來當窗口。`) },
+    { t: '「當面致歉，再補一份重點簡報。」', d: '主管好感 +5', favor: 5, f: () => {}, a: L(`te|誠意有到，簡報明天中午前寄來。
+li|今晚看來又要加班了。`) },
+    { t: '「其實是他們櫃檯辦太慢。」', d: '主管好感 −10', favor: -10, f: () => {}, a: L(`te|對客戶檢討客戶，很有勇氣。
+chen|這句別寫進會議紀錄。`) }]],
+  8: [['lai', '新秘書剛報到就跑展場，表現如何？'], [
+    { t: '「節奏很快，您挑人真有眼光。」', d: '主管好感 +15', favor: 15, f: () => {}, a: L(`lai|當然，我看人從來沒走眼。
+qing|謝謝前輩！我還沒吃午餐！`) },
+    { t: '「配合度很好，上手很快。」', d: '主管好感 +5', favor: 5, f: () => {}, a: L(`lai|能配合就好，多磨練半年。
+qing|半年……我排進行事曆！`) },
+    { t: '「比只抓大方向的好用多了。」', d: '主管好感 −10', favor: -10, f: () => {}, a: L(`lai|……你在說誰只抓大方向？
+chen|風好大，我沒聽清楚。`) }]],
+  9: [['king', '停電事故報告怎麼定調？'], [
+    { t: '「附上時間軸、影響範圍與備援方案。」', d: '主管好感 +15', favor: 15, f: () => {}, a: L(`chen|原始日誌我也一併附上去了。
+lai|很好，看起來非常專業。`) },
+    { t: '「寫例行電力異常，現已排除。」', d: '主管好感 +5', favor: 5, f: () => {}, a: L(`lai|簡潔有力，上面不愛看太長。
+chen|那三個月資料算例行消失嗎？`) },
+    { t: '「照實寫總務沒繳電費。」', d: '主管好感 −10', favor: -10, f: () => {}, a: L(`zhou|單早就送上去，是經理沒簽。
+lai|這份退件重寫！`) }]],
   10: [['fu', '（休假一天，今天到期……）'], [
-    { t: '「我現在就休。」', d: '下一戰前 2 回合阿福行動點 +1', f: () => promise({ pep: 1 }, '阿福前 2 回合行動點 +1'), a: L(`lai|可以，手機記得開著。
+    { t: '「讓給小陳。」', d: '下一戰小陳開場擋一次，主管好感 +10', favor: 10, f: () => promise({ guard: ['chen'] }, '小陳擋一次'), a: L(`chen|還剩四小時，夠我走到捷運站。
+chen|這封感謝信，我會留底。`) },
+    { t: '「我現在就休。」', d: '下一戰前 2 回合阿福行動點 +1，主管好感 +0', favor: 0, f: () => promise({ pep: 1 }, '阿福前 2 回合行動點 +1'), a: L(`lai|可以，手機記得開著。
 fu|那算休假嗎？
-lai|算你有休。`) },
-    { t: '「讓給小陳。」', d: '下一戰小陳開場擋一次', f: () => promise({ guard: ['chen'] }, '小陳擋一次'), a: L(`chen|還剩四小時，夠我走到捷運站。
-chen|這封感謝信，我會留底。`) }]],
+lai|算你有休。`) }]],
   11: [['li', '（他退休前，還能簽最後一張……）'], [
-    { t: '「簽我的升遷。」', d: '下一戰莉姐攻擊 +6', f: () => { STORY.sign = 'li'; promise({ atk: { li: 6 } }, '莉姐攻擊 +6'); }, a: L(`li|阿福，你的椅子，我升上去就辦。
+    { t: '「簽我的升遷。」', d: '下一戰莉姐攻擊 +6，主管好感 +10', favor: 10, f: () => { STORY.sign = 'li'; promise({ atk: { li: 6 } }, '莉姐攻擊 +6'); }, a: L(`li|阿福，你的椅子，我升上去就辦。
 fu|好……我等。
 li|我知道等八年是什麼感覺。`) },
-    { t: '「簽阿福的椅子。」', d: '下一戰開場協同 +2', f: () => { STORY.sign = 'fu'; promise({ fg: 2 }, '開場協同 +2'); }, a: L(`fu|莉姐，那妳的升遷呢？
+    { t: '「簽阿福的椅子。」', d: '下一戰開場協同 +2，主管好感 −5', favor: -5, f: () => { STORY.sign = 'fu'; promise({ fg: 2 }, '開場協同 +2'); }, a: L(`fu|莉姐，那妳的升遷呢？
 li|八年都等了。
-li|不要謝我。以後你也要幫別人送。`) }]]
+li|不要謝我。以後你也要幫別人送。`) }]],
+  12: [['mgr', '公司都要倒了，離職證明想怎麼寫？'], [
+    { t: '「寫專案總負責，如期交付。」', d: '主管好感 +15', favor: 15, f: () => {}, a: L(`mgr|算你會寫，對我履歷也有幫助。
+fu|這次名字先寫我的。`) },
+    { t: '「照勞基法，寫非自願離職。」', d: '主管好感 +5', favor: 5, f: () => {}, a: L(`mgr|按規定來，總比被檢舉好。
+chen|條文我已經貼在附件了。`) },
+    { t: '「您先幫自己留一張吧。」', d: '主管好感 −10', favor: -10, f: () => {}, a: L(`mgr|哼，大方向我早就抓好了……
+li|至少最後一句聽起來很痛快。`) }]]
 };
 const FINALE = { // 大結局：終於當上經理，公司倒了。sign 是第 12 關簽了誰
   fu: L(`qing|功勞欄寫阿福。賴經理的位子，也排給你了。
@@ -783,19 +1065,36 @@ async function finale() { await clip('c13'); await talk(CLOSED[STORY.sign === 'l
 function farewell() { // 阿暖留下的東西，只給一次；舊存檔直接玩第 7、8 關也拿得到
   if (STORY.quit) return; STORY.quit = 1; saveStory(); BAG.it.recall += 2; BAG.it.lunch += 2; if (G.got) G.got.push('recall', 'recall', 'lunch', 'lunch'); saveBag();
 }
-async function after() { // 過關對話之後
-  const p = PICKS[G.stage]; if (p) { const c = await ask(...p); c.f(); saveStory(); await talk(c.a); }
-  if (G.stage === QUIT - 1) { await talk(LEAVE); farewell(); await clip('quit'); }
+async function after(firstClaim) { // 過關對話之後：首通提問後立即同步落盤好感與第 2 段經驗，重打略過
+  const bossName = STAGE_BOSS[G.stage] || '賴經理';
+  let favorInfo = applyFavorChoice(0, bossName, false);
+  const p = PICKS[G.stage];
+  if (p && firstClaim) {
+    const c = await ask(...p);
+    if (c.f) c.f();
+    favorInfo = applyFavorChoice(c.favor || 0, bossName, true);
+    applyStage2Bonus(favorInfo);
+    saveStory();
+    await talk(c.a);
+  } else {
+    applyStage2Bonus(favorInfo);
+  }
+  if (G.stage === QUIT - 1 && !STORY.quit) { await talk(LEAVE); farewell(); await clip('quit'); }
+  return favorInfo;
 }
 async function meeting() {
   const r = { credit: G.my, like: 0, reg: 50 };
   await talk(Q1); let c = await ask(['fu', '（這個功勞……）'], C1); c.f(r); await talk(c.a);
   await talk([['lai', G.turn > ST.limit ? '成功歸成功。拖到下班後才結束，這段時間誰負責？' : '成功歸成功。為什麼不能再早一分鐘？這一分鐘誰負責？']]);
-  c = await ask(['fu', '（這個鍋……）'], C2); c.f(r); await talk(c.a); await talk(END);
+  c = await ask(['fu', '（這個鍋……）'], C2); c.f(r);
+  const favorInfo = applyFavorChoice(r.like, '賴經理', true);
+  applyStage2Bonus(favorInfo);
+  await talk(c.a); await talk(END);
+  if (typeof XPUI !== 'undefined') await XPUI.show(G.xpDist);
   result(lvOf(teamX('fu')) < 5 ? '升官了：資深約聘' : '檢討會結束', '薪水不變。', r);
 }
 function badge(t, x, a, note) { // 職等小卡：頭像、職稱、等級、離下一級多遠
-  const l = lvOf(x), l0 = a == null ? l : lvOf(a), top = l >= LVMAX, w = top ? 100 : (x - NEED[l - 1]) / (NEED[l] - NEED[l - 1]) * 100, up = rankNo(t, l) > rankNo(t, l0), boss1 = a != null && t === 'fu' && G.over === 'win' && G.stage === STAGES.length - 1; // 大結局：阿福當上經理
+  const l = lvOf(x), l0 = a == null ? l : lvOf(a), top = l >= LVMAX, w = top ? 100 : (x - NEED[l - 1]) / (NEED[l] - NEED[l - 1]) * 100, up = rankNo(t, l) > rankNo(t, l0), boss1 = a != null && t === 'fu' && G.over === 'win' && G.stage === STAGES.length - 1 && (G.firstClear13 || l < 13); // 大結局首通保留「經理」，重打且 Lv.13+ 保留原職稱
   return `<div class="bg" style="--c:${TYPES[t].c}"><i style="${face(t, .3, 20, 20)}"></i><div><b>${TYPES[t].name}</b> <span>${boss1 ? '經理' : note || rankOf(t, l)}</span>${up || boss1 ? '<mark>升職</mark>' : ''}<u><s style="width:${w}%"></s></u><small>${l > l0 ? `Lv.${l0} → ${l}` : 'Lv.' + l}${a != null ? ` <em>考績 +${x - a}</em>` : top ? '　已到頂' : `　還差 ${NEED[l] - x}`}</small></div></div>`;
 }
 function result(h, p, r) {
@@ -803,8 +1102,25 @@ function result(h, p, r) {
   const row = (a, b) => { const x = document.createElement('dt'), y = document.createElement('dd'); x.textContent = a; y.textContent = b; dl.append(x, y); };
   row('用了', G.turn + ' 回合' + (G.turn > ST.limit ? '（加班）' : '')); row('你的功勞', r ? r.credit : G.my); row('經理搶走的功勞', G.his); if (G.hisx) row('經理搶走的考績', G.hisx + ' 點'); row('最長連段', G.best); row('摔下斷崖', G.stats.fall + ' 次'); if (G.back) row('被叫回來上班', G.back + ' 次');
   if (r) { row('經理好感', (r.like > 0 ? '+' : '') + r.like); row('椅子進度', r.reg + '%'); }
+  else if (G.xpDist && G.xpDist.favor) { const fv = G.xpDist.favor; row('主管好感度', `${fv.total > 0 ? '+' : ''}${fv.total}${fv.firstClaim ? `（本關 ${fv.delta >= 0 ? '+' : ''}${fv.delta}）` : '（已領）'}`); }
   if (NEXT) row('下一戰影響', NEXT.tx.join('；'));
-  $('gro').innerHTML = (G.beat ? '<p><b>功勞贏過經理：</b>全隊考績再加 15 點。</p>' : G.over === 'win' ? '' : '<p>這場沒打贏，考績只算一半。</p>') + G.grow.map(q => badge(q.t, q.b, q.a)).join('') + (G.loot.length ? `<div class="lt"><b>${G.over === 'win' ? '帶回裝備' : '沒過關，箱子裡的東西帶不走'}</b>${G.loot.map(i => `<span style="--r:${RCOL[GEAR[i].r]}">${icon(GEAR[i])}${GEAR[i].n}</span>`).join('')}</div>` : '') + (G.over === 'win' ? `<div class="lt"><b>道具</b>${G.got.map(i => `<span>${itemPic(i)}${ITEMS[i].n}</span>`).join('')}<span>功勞 +${G.coin}，可以到福利社換</span></div>` : '') + (G.took ? `<p>賴經理搬走 ${G.took} 個箱子。</p>` : ''); $('rgear').hidden = !BAG.own.length;
+  const slim = G.over === 'win' && G.xpDist && Array.isArray(G.xpDist.members) && G.xpDist.members.length > 0;
+  let groHtml = '';
+  if (slim) {
+    const xd = G.xpDist, mvpM = xd.members.find(m => m.t === xd.mvp) || xd.members[0];
+    const ups = xd.members.filter(m => m.lvAfter > m.lvBefore).map(m => `${m.name} Lv.${m.lvAfter}${m.rankAfter !== m.rankBefore ? `（${m.rankAfter}）` : ''}`);
+    groHtml += (G.beat ? '<p><b>功勞贏過經理：</b>團隊貢獻池 +15%，全隊基礎考績再加 15 點。</p>' : '')
+      + `<p class="resSum"><b>本場 MVP：</b>${mvpM.name}（貢獻 ${mvpM.pct}%）${ups.length ? '　｜　<b>升級：</b>' + ups.join('、') : '　｜　<b>三段經驗已入帳</b>'}</p>`;
+  } else {
+    groHtml += (G.beat ? '<p><b>功勞贏過經理：</b>全隊考績再加 15 點。</p>' : G.over === 'win' ? '' : '<p>這場沒打贏，考績只算一半。</p>') + G.grow.map(q => badge(q.t, q.b, q.a)).join('');
+  }
+  const lootList = Array.isArray(G.loot) ? G.loot : [], gotList = Array.isArray(G.got) ? G.got : [];
+  groHtml += (lootList.length ? `<div class="lt"><b>${G.over === 'win' ? '帶回裝備' : '沒過關，箱子裡的東西帶不走'}</b>${lootList.map(i => `<span style="--r:${RCOL[GEAR[i].r]}">${icon(GEAR[i])}${GEAR[i].n}</span>`).join('')}</div>` : '')
+    + (G.over === 'win' && gotList.length ? `<div class="lt"><b>道具</b>${gotList.map(i => `<span>${itemPic(i)}${ITEMS[i].n}</span>`).join('')}<span>功勞 +${G.coin || 0}，可以到福利社換</span></div>` : '')
+    + (G.took ? `<p>賴經理搬走 ${G.took} 個箱子。</p>` : '');
+  $('gro').innerHTML = groHtml;
+  if ($('rxp')) { $('rxp').hidden = !slim; $('rxp').onclick = () => { if (typeof XPUI !== 'undefined' && G.xpDist) XPUI.show(G.xpDist, { replay: true }); }; }
+  $('rgear').hidden = !BAG.own.length;
   $('nxt').hidden = G.over !== 'win' || G.stage === STAGES.length - 1; d.hidden = false; ($('nxt').hidden ? $('again') : $('nxt')).focus({ preventScroll: true });
 }
 
@@ -1250,6 +1566,7 @@ function recoverFromError(err, where = 'action') {
     if (clipEnd) { const fn = clipEnd; clipEnd = null; try { fn(); } catch {} }
     if (dlgNext) { const fn = dlgNext; dlgNext = null; try { fn(); } catch {} }
     ['cut', 'loot', 'vid'].forEach(i => { if ($(i)) $(i).hidden = true; });
+    if (typeof XPUI !== 'undefined') XPUI.close();
     fx = []; shake = 0; shk = null; stopT = 0;
     mode = quick = far = peek = undo = info = tgt = null; want = null;
     // 戰鬥已結束（存檔已刪除、獎勵已結算）：絕不可解鎖戰場操作，直接顯示結算頁或安全退回選關頁
@@ -1314,47 +1631,46 @@ async function tap(px, py) {
       far = null;
       if (mode === 'revive') {
         quick = null;
-        if (sel.ap < costOf('revive')) { showHint(`行動點不足，施放「${skNm(sel, 'revive')}」需要 ${costOf('revive')} 點`, 3200, true); return; }
+        if (sel.ap < costOf('revive')) { showHint(`行動點不足（需 ${costOf('revive')} 點）`, 3200, true); return; }
         const d = g && fallen().find(u => u.x === g[0] && u.y === g[1]);
         if (d) { await doRevive(d); return; }
-        if (un && un.side === 'e') showHint(`目標不適用，「${skNm(sel, 'revive')}」只能復活倒下的隊友`, 3200, true);
-        else if (un && un.side === 'p') showHint(`目標不適用，${nm(un)}目前還在場上，不需要復活`, 3200, true);
-        else showHint('目標不適用，請點選紫色標記的請假單（或按「取消／返回」）', 3200, true);
+        if (un && un.side === 'e') showHint('只能復活倒下的隊友', 3200, true);
+        else if (un && un.side === 'p') showHint(`${nm(un)}還在場上，不需復活`, 3200, true);
+        else showHint('請點紫色請假單或按取消', 3200, true);
         return;
       }
       if (mode === 'tea') {
         quick = null;
-        if (sel.ap < costOf('tea')) { showHint(`行動點不足，施放「全區滅火」需要 ${costOf('tea')} 點`, 3200, true); return; }
-        if (sel.tea) { showHint('這回合已經用過「全區滅火」了', 3200, true); return; }
-        if (un && un.side !== 'p') { showHint('目標不適用，「全區滅火」只能治療我方隊友', 3200, true); return; }
+        if (sel.ap < costOf('tea')) { showHint(`行動點不足（需 ${costOf('tea')} 點）`, 3200, true); return; }
+        if (sel.tea) { showHint('本回合已用過全區滅火', 3200, true); return; }
+        if (un && un.side !== 'p') { showHint('全區滅火只能補我方', 3200, true); return; }
         if (g && gap('tea', sel, ...g) <= rng(sel, 'tea', ...g)) {
           if (teaFor(sel).length) { await doTea(); return; }
-          showHint('範圍內沒有受傷的隊友，先靠近一點再施放', 3200, true);
+          showHint('範圍內無受傷隊友，先靠近', 3200, true);
           return;
         }
-        showHint(`超出射程，「全區滅火」範圍為 ${rng(sel, 'tea', sel.x, sel.y)} 格內`, 3200, true);
+        showHint(`超出範圍（限 ${rng(sel, 'tea', sel.x, sel.y)} 格內）`, 3200, true);
         return;
       }
       if (mode === 'heal' || mode === 'pour') {
         quick = null;
-        const sName = skNm(sel, mode);
-        if (sel.ap < costOf(mode)) { showHint(`行動點不足，施放「${sName}」需要 ${costOf(mode)} 點`, 3200, true); return; }
+        if (sel.ap < costOf(mode)) { showHint(`行動點不足（需 ${costOf(mode)} 點）`, 3200, true); return; }
         if (un) {
-          if (un.side !== 'p') { showHint(`目標不適用，「${sName}」只能治療我方隊友`, 3200, true); return; }
-          if (!canHit(sel, mode, un)) { showHint(`超出射程，「${sName}」夠不到${nm(un)}（射程 ${rng(sel, mode, un.x, un.y)} 格，目前 ${gap(mode, sel, un.x, un.y)} 格）`, 3200, true); return; }
-          if (un.hp >= un.max) { showHint(`${nm(un)}目前滿血，不需要治療`, 3200, true); return; }
+          if (un.side !== 'p') { showHint('此招只能治療我方隊友', 3200, true); return; }
+          if (!canHit(sel, mode, un)) { showHint(`超出射程（限 ${rng(sel, mode, un.x, un.y)} 格）`, 3200, true); return; }
+          if (un.hp >= un.max) { showHint(`${nm(un)}已滿血，不需治療`, 3200, true); return; }
           const a = sel, s = mode; lock();
           await care(a, un, s);
           if (await fin()) { locked = false; return; }
           mode = null; reach = flood(a); locked = false; busy = false; ui(); keepSnapshot(); return;
         }
-        if (g && gap(mode, sel, ...g) > rng(sel, mode, ...g)) showHint(`超出射程，「${sName}」射程為 ${rng(sel, mode, ...g)} 格`, 3200, true);
-        else showHint('目標不適用，請點選綠色範圍內受傷的隊友（或按「取消／返回」）', 3200, true);
+        if (g && gap(mode, sel, ...g) > rng(sel, mode, ...g)) showHint(`超出射程（限 ${rng(sel, mode, ...g)} 格）`, 3200, true);
+        else showHint('請點綠格受傷隊友或取消', 3200, true);
         return;
       }
       if (mode === 'slot') {
         quick = null;
-        if (sel.ap < costOf('slot')) { showHint(`行動點不足，施放「插個行程」需要 ${costOf('slot')} 點`, 3200, true); return; }
+        if (sel.ap < costOf('slot')) { showHint(`行動點不足（需 ${costOf('slot')} 點）`, 3200, true); return; }
         if (sel.slot) { showHint('這次已經插過行程了', 3200, true); return; }
         if (un && un.side === 'p' && slotFor(sel).includes(un)) {
           const a = sel; mode = null; lock();
@@ -1362,26 +1678,26 @@ async function tap(px, py) {
           if (await fin()) { locked = false; return; }
           reach = flood(a); locked = false; busy = false; ui(); keepSnapshot(); return;
         }
-        if (un && un.side !== 'p') showHint('目標不適用，「插個行程」只能指定我方隊友', 3200, true);
-        else if (un && (un === sel || un.t === 'qing')) showHint('目標不適用，不能對自己使用「插個行程」', 3200, true);
-        else if (un && !canHit(sel, 'slot', un)) showHint(`超出射程，「插個行程」距離不夠（射程 ${rng(sel, 'slot', un.x, un.y)} 格）`, 3200, true);
-        else showHint('目標不適用，請點選綠色範圍內的隊友（或按「取消／返回」）', 3200, true);
+        if (un && un.side !== 'p') showHint('只能指定我方隊友', 3200, true);
+        else if (un && (un === sel || un.t === 'qing')) showHint('不能對自己插行程', 3200, true);
+        else if (un && !canHit(sel, 'slot', un)) showHint(`超出射程（限 ${rng(sel, 'slot', un.x, un.y)} 格）`, 3200, true);
+        else showHint('請點綠格隊友或按取消', 3200, true);
         return;
       }
       if (mode.startsWith('it:')) {
         quick = null;
         const id = mode.slice(3), I = ITEMS[id];
-        if (sel.ap < I.ap) { showHint(`行動點不足，使用「${I.n}」需要 ${I.ap} 點`, 3200, true); return; }
+        if (sel.ap < I.ap) { showHint(`行動點不足（需 ${I.ap} 點）`, 3200, true); return; }
         const t = un && itemAt(id, sel, [un.x, un.y], un) || itemAt(id, sel, g, un);
         if (t) { await useItem(id, t); return; }
-        if (g && Math.abs(sel.x - g[0]) + Math.abs(sel.y - g[1]) > I.r) showHint(`超出射程，「${I.n}」距離不夠（射程 ${I.r} 格）`, 3200, true);
-        else showHint(`目標不適用，${I.how || '請點選有效目標'}`, 3200, true);
+        if (g && Math.abs(sel.x - g[0]) + Math.abs(sel.y - g[1]) > I.r) showHint(`超出射程（限 ${I.r} 格）`, 3200, true);
+        else showHint(I.how || '請點選有效目標', 3200, true);
         return;
       }
       if (SKILLS[mode]) {
-        const s = mode, sName = skNm(sel, s), needAp = costOf(s);
-        if (sel.ap < needAp) { quick = null; showHint(`行動點不足，施放「${sName}」需要 ${needAp} 點（目前 ${sel.ap} 點）`, 3200, true); ui(); return; }
-        if (s === 'team' && G.fg < RULE.fg) { quick = null; showHint('協同不足，需要滿 4 格協同才能施放「全員連署」', 3200, true); ui(); return; }
+        const s = mode, needAp = costOf(s);
+        if (sel.ap < needAp) { quick = null; showHint(`行動點不足（需 ${needAp} 點）`, 3200, true); ui(); return; }
+        if (s === 'team' && G.fg < RULE.fg) { quick = null; showHint('協同不足（需滿 4 格）', 3200, true); ui(); return; }
         if (un && un.side === 'e') {
           info = un;
           // 已有同招同目標之走位攻擊預覽時，第二次點擊直接執行走過去再打
@@ -1411,15 +1727,15 @@ async function tap(px, py) {
           }
           const d = gap(s, sel, un.x, un.y), maxR = rng(sel, s, un.x, un.y), minR = SKILLS[s].min;
           const hDiff = Math.abs(ht(sel.x, sel.y) - ht(un.x, un.y)), maxH = SKILLS[s].far ? 9 : 2;
-          if (d < minR) showHint(`距離太近，「${sName}」射程為 ${minR}～${maxR} 格（目前 ${d} 格）`, 3200, true);
-          else if (d > maxR) showHint(`距離不夠，「${sName}」射程為 ${minR}～${maxR} 格（目前 ${d} 格）`, 3200, true);
-          else if (hDiff > maxH) showHint(`高低差太大（差 ${hDiff} 層），無法用「${sName}」攻擊`, 3200, true);
-          else showHint(`目標不適用，無法用「${sName}」攻擊${nm(un)}`, 3200, true);
+          if (d < minR) showHint(`距離太近（射程 ${minR}～${maxR} 格）`, 3200, true);
+          else if (d > maxR) showHint(`距離不夠（射程 ${minR}～${maxR} 格）`, 3200, true);
+          else if (hDiff > maxH) showHint(`高低差過大（差 ${hDiff} 層）`, 3200, true);
+          else showHint('無法攻擊此目標', 3200, true);
           ui(); return;
         }
         quick = null;
-        if (un && un.side !== 'e') showHint(`目標不適用，「${sName}」只能攻擊敵人`, 3200, true);
-        else showHint(`請點選紅色範圍內的敵人（或按「取消／返回」／再按一次「${sName}」取消）`, 3200, true);
+        if (un && un.side !== 'e') showHint('此招只能攻擊敵人', 3200, true);
+        else showHint('請點紅格敵人或按取消', 3200, true);
         ui(); return;
       }
     }
@@ -1460,7 +1776,7 @@ async function tap(px, py) {
         if (await fin()) { locked = false; return; }
         reach = flood(u); locked = false; busy = false; ui(); keepSnapshot(); return;
       }
-      info = null; showHint('寶箱太遠，這次走不到旁邊', 3200, true); ui(); return;
+      info = null; showHint('寶箱太遠，這次走不到', 3200, true); ui(); return;
     }
     if (un && un.side === 'e') { hover = [un.x, un.y]; info = un; ui(); return; }
     ui();
@@ -1524,7 +1840,7 @@ async function doTea() {
 }
 async function doRevive(u) {
   if (!sel || busy) return;
-  if (!canRevive(sel, u)) { mode = 'revive'; showHint('距離不夠，復職通知需要走到 3 格內', 3200, true); return; }
+  if (!canRevive(sel, u)) { mode = 'revive'; showHint('距離不夠，需靠近至 3 格內', 3200, true); return; }
   const a = sel; let locked = true; busy = true; mode = null; ui();
   try {
     await revive(a, u);
@@ -1552,7 +1868,7 @@ const turn = d => { const y = want3 ? want3.yaw : view.yaw; want3 = { yaw: d == 
 $('rl').onclick = () => turn(45); $('rr').onclick = () => turn(-45); $('r0').onclick = () => { turn(null); goal = null; };
 { const n = $('dial'); let l = null; n.onpointerdown = e => { n.setPointerCapture(e.pointerId); l = [e.clientX, e.clientY]; want3 = null; }; n.onpointermove = e => { if (!l) return; setView(view.yaw - (e.clientX - l[0]) * 1.1, view.pitch + (e.clientY - l[1]) * .5); l = [e.clientX, e.clientY]; }; n.onpointerup = n.onpointercancel = () => l = null; }
 $('zi').onclick = () => zoom(1.2); $('zo').onclick = () => zoom(1 / 1.2);
-addEventListener('keydown', e => { if (!$('vid').hidden) { if (['Escape', ' ', 'Enter'].includes(e.key)) { e.preventDefault(); clipEnd && clipEnd(); } return; } if (!$('help').hidden) { if (e.key === 'Escape') { e.preventDefault(); $('hx').click(); } return; } if (!$('story').hidden) { if (e.key === 'Escape') $('stx').click(); return; } if (!$('loot').hidden) { if (cutEnd) cutEnd(); e.preventDefault(); return; } if (!$('gear').hidden) { if (e.key === 'Escape') shutGear(); return; } if (!$('itm').hidden || !$('shop').hidden) { if (e.key === 'Escape') { $('itm').hidden = true; if (!$('shop').hidden) shutShop(); } return; } if (!$('dlg').hidden && (e.key === ' ' || e.key === 'Enter') && dlgNext && e.target.tagName !== 'BUTTON') { dlgNext(); return; } if (!$('bio').hidden) { if (e.key === 'Escape') $('bio').hidden = true; return; } if (e.key === 'Escape' && !$('ask').hidden) { $('ask').hidden = true; return; } if (busy || !$('ttl').hidden || !$('map').hidden || !$('help').hidden || !$('ask').hidden || !$('res').hidden || !$('svd').hidden || ($('shareModal') && !$('shareModal').hidden) || ($('endCard') && !$('endCard').hidden)) return; if (e.key === 'Tab') { if (sel && cycleTarget(e.shiftKey ? -1 : 1)) e.preventDefault(); return; } if (e.key === 'Escape') { clearHint(); mode = quick = info = far = tgt = null; ui(); } const K = e.key.toLowerCase(), press = b => { if (!b || b.disabled) return; b.classList.remove('hit'); void b.offsetWidth; b.classList.add('hit'); if (!b.dataset.why && b.id !== 'end') S.tap(); b.click(); }; if (e.ctrlKey || e.metaKey || e.altKey || e.repeat) return; if (K >= '1' && K <= '9' && sel) press($('sk').querySelectorAll('button:not(#ud)')[K - 1]); if (K === 'z') press($('ud')); if (K === ' ' && !(e.target.closest && e.target.closest('button') && e.target.matches(':focus-visible'))) { e.preventDefault(); press($('end')); } if (K === 'q') $('rl').click(); if (K === 'e') $('rr').click(); });
+addEventListener('keydown', e => { if (!$('vid').hidden) { if (['Escape', ' ', 'Enter'].includes(e.key)) { e.preventDefault(); clipEnd && clipEnd(); } return; } if (!$('help').hidden) { if (e.key === 'Escape') { e.preventDefault(); $('hx').click(); } return; } if (!$('story').hidden) { if (e.key === 'Escape') $('stx').click(); return; } if (!$('loot').hidden) { if (cutEnd) cutEnd(); e.preventDefault(); return; } if (!$('gear').hidden) { if (e.key === 'Escape') shutGear(); return; } if (!$('itm').hidden || !$('shop').hidden) { if (e.key === 'Escape') { $('itm').hidden = true; if (!$('shop').hidden) shutShop(); } return; } if (!$('dlg').hidden && (e.key === ' ' || e.key === 'Enter') && dlgNext && e.target.tagName !== 'BUTTON') { dlgNext(); return; } if (!$('bio').hidden) { if (e.key === 'Escape') $('bio').hidden = true; return; } if (e.key === 'Escape' && !$('ask').hidden) { $('ask').hidden = true; return; } if (busy || !$('ttl').hidden || !$('map').hidden || !$('help').hidden || !$('ask').hidden || !$('res').hidden || !$('svd').hidden || ($('xpModal') && !$('xpModal').hidden) || ($('shareModal') && !$('shareModal').hidden) || ($('endCard') && !$('endCard').hidden)) return; if (e.key === 'Tab') { if (sel && cycleTarget(e.shiftKey ? -1 : 1)) e.preventDefault(); return; } if (e.key === 'Escape') { clearHint(); mode = quick = info = far = tgt = null; ui(); } const K = e.key.toLowerCase(), press = b => { if (!b || b.disabled) return; b.classList.remove('hit'); void b.offsetWidth; b.classList.add('hit'); if (!b.dataset.why && b.id !== 'end') S.tap(); b.click(); }; if (e.ctrlKey || e.metaKey || e.altKey || e.repeat) return; if (K >= '1' && K <= '9' && sel) press($('sk').querySelectorAll('button:not(#ud)')[K - 1]); if (K === 'z') press($('ud')); if (K === ' ' && !(e.target.closest && e.target.closest('button') && e.target.matches(':focus-visible'))) { e.preventDefault(); press($('end')); } if (K === 'q') $('rl').click(); if (K === 'e') $('rr').click(); });
 addEventListener('keydown', e => { const k = { ArrowLeft: [6, 0], ArrowRight: [-6, 0], ArrowUp: [0, 4], ArrowDown: [0, -4] }[e.key]; if (k && $('ttl').hidden && $('map').hidden && $('dlg').hidden && $('bio').hidden) { e.preventDefault(); want3 = null; setView(view.yaw + k[0], view.pitch + k[1]); } });
 let holdT = 0, held = false;
 const buzz = n => { try { sndOn && navigator.vibrate && (!navigator.userActivation || navigator.userActivation.hasBeenActive) && navigator.vibrate(n); } catch {} }; // 手機輕震；不支援就算了
@@ -1606,14 +1922,14 @@ $('ord').onclick = e => {
 };
 function sheetTx(u) { // 選關頁的數值表：總數、裝備加多少、下一級變多少
   const d = TYPES[u.t], nx = u.lv < LVMAX ? stat(u.t, 'p', u.lv + 1) : null, row = (n, v, m, k, up) => `<dt>${n}</dt><dd><i style="width:${Math.min(100, v / m * 100)}%"></i><b>${v}</b></dd><span>${[plus(u.t, k) ? `裝備 +${plus(u.t, k)}` : '', up > 0 ? `下一級 +${up}` : ''].filter(Boolean).join('　')}</span>`;
-  return `<dl class="sh">${row('血', u.max, 260, 'hp', nx && nx.max - u.max)}${row('攻擊', u.atk, 50, 'atk', nx && nx.atk - u.atk)}${row('防禦', u.def, 45, 'def', nx && nx.def - u.def)}${row('速度', u.spd, 24, 'spd', nx && spdUp(u.lv + 1) - spdUp(u.lv))}</dl><p>每回合 ${RULE.ap} 點行動點，每 1 點走 ${d.mv} 格。</p>`;
+  return `<dl class="sh">${row('血', u.max, 320, 'hp', nx && nx.max - u.max)}${row('攻擊', u.atk, 65, 'atk', nx && nx.atk - u.atk)}${row('防禦', u.def, 55, 'def', nx && nx.def - u.def)}${row('速度', u.spd, 26, 'spd', nx && spdUp(u.lv + 1) - spdUp(u.lv))}</dl><p>每回合 ${RULE.ap} 點行動點，每 1 點走 ${d.mv} 格。</p>`;
 }
 function intro(u, L) { // 人物介紹卡；L 是選關頁的隊員名單，數值排最前面
-  const d = TYPES[u.t], b = BIO[u.t], bar = (n, v, m) => `<dt>${n}</dt><dd><i style="width:${v / m * 100}%"></i><b>${v}</b></dd>`, sw = !busy && linkable().includes(u);
+  const d = TYPES[u.t], b = BIO[u.t], bar = (n, v, m) => `<dt>${n}</dt><dd><i style="width:${Math.min(100, v / m * 100)}%"></i><b>${v}</b></dd>`, sw = !busy && linkable().includes(u);
   $('bio').style.setProperty('--c', d.c); $('bpic').src = file(u.t); $('bpic').alt = d.name;
   $('btx').innerHTML = `<h2>${d.name}<small>${rankOf(u.t, u.lv)}・${d.job}</small></h2><blockquote>「${b.quote}」</blockquote><p class="rk">${RANKS[u.t].map(q => `<span class="${q[0] <= u.lv ? 'got' : ''}">${q[1]}<small>Lv.${q[0]}</small></span>`).join('')}</p><p><strong>Lv.${u.lv}</strong>　${u.lv >= LVMAX ? '已經到頂' : `再 ${NEED[u.lv] - u.xp} 點考績升 Lv.${u.lv + 1}`}</p>${L ? sheetTx(u) : ''}<p>${b.text}</p><p><strong>想要：</strong>${b.want}<br><strong>最怕：</strong>${b.fear}</p>
-    ${L ? '' : `<dl>${bar('血', u.hp, u.max)}${bar('攻擊', u.atk, 40)}${bar('防禦', u.def, 36)}${bar('速度', u.spd, 18)}</dl><p>血量上限 ${u.max}，每 1 點行動點走 ${d.mv} 格。</p>`}
-    <h3>裝備</h3><p>${Object.keys(SLOT).map(k => { const g = GEAR[(BAG.eq[u.t] || {})[k]]; return `<strong>${SLOT[k]}：</strong>${g ? `${g.n}（${gearTx(g)}）` : '沒有'}`; }).join('<br>')}</p><h3>招式<small class="kn">${skl(u) >= SKTOP ? '最高級' : `到 Lv.${skl(u) * 3} 全部升 ${skl(u) + 1} 級`}</small></h3><ul>${d.skills.map(k => `<li><strong>${skNm(u, k)}</strong><em class="kl">${skl(u)} 級</em>（${costOf(k)} 點）：${healTx(k, u, FULL[k])}${MAXFX[k] ? `<small class="k4${top4(u) ? ' got' : ''}">${top4(u) ? '已得到' : '4 級'}：${MAXFX[k]}</small>` : ''}</li>`).join('')}</ul><p class="tp"><strong>怎麼用：</strong>${b.tip}</p>`;
+    ${L ? '' : `<dl>${bar('血', u.hp, u.max)}${bar('攻擊', u.atk, 55)}${bar('防禦', u.def, 48)}${bar('速度', u.spd, 22)}</dl><p>血量上限 ${u.max}，每 1 點行動點走 ${d.mv} 格。</p>`}
+    <h3>裝備</h3><p>${Object.keys(SLOT).map(k => { const g = GEAR[(BAG.eq[u.t] || {})[k]]; return `<strong>${SLOT[k]}：</strong>${g ? `${g.n}（${gearTx(g)}）` : '沒有'}`; }).join('<br>')}</p><h3>招式<small class="kn">${skl(u) >= SKTOP ? '最高級' : `到 Lv.${skl(u) * 3} 全部升 ${skl(u) + 1} 級`}</small></h3><p class="tp"><strong>${u.lv >= 13 ? '資深熟練（已解鎖）：' : 'Lv.13 被動｜資深熟練：'}</strong>全招式威力與補血 +8%${u.lv >= 13 ? '' : '（尚未解鎖）'}</p><ul>${d.skills.map(k => `<li><strong>${skNm(u, k)}</strong><em class="kl">${skl(u)} 級</em>（${costOf(k)} 點）：${healTx(k, u, FULL[k])}${MAXFX[k] ? `<small class="k4${top4(u) ? ' got' : ''}">${top4(u) ? '已得到' : '4 級'}：${MAXFX[k]}</small>` : ''}</li>`).join('')}</ul><p class="tp"><strong>怎麼用：</strong>${b.tip}</p>`;
   $('bsw').hidden = !sw; $('bsw').textContent = `換${d.name}接著行動（協同 2 格）`; $('bsw').onclick = () => { $('bio').hidden = true; if (!busy) link(u); };
   if (L && !(u.t === 'nuan' && done().includes(QUIT - 1))) { $('bsw').hidden = false; $('bsw').textContent = '換裝備'; $('bsw').onclick = () => { $('bio').hidden = true; gear(u.t); }; }
   const T = L || G.units.filter(x => x.side === 'p'), n = T.indexOf(u); $('bpv').onclick = () => intro(T[(n + T.length - 1) % T.length], L); $('bnx').onclick = () => intro(T[(n + 1) % T.length], L);
@@ -1698,12 +2014,12 @@ function ui() {
 }
 const HELP_CARDS = {
   full: [
-    ['1. 移動、攻擊與切目標', '藍色格子可移動並標示 AP；點敵人先預覽傷害，再點一次出手。可點下方「切目標」鈕或按 Tab 循環切換目標，按「取消／返回」取消選招。'],
+    ['1. 移動、攻擊與切目標', '藍色格子可移動並標示 AP；未選招點敵人會先預覽，已選招點射程內敵人直接出手。可點下方「切目標」鈕或按 Tab 切換目標，按「取消／返回」取消選招。'],
     ['2. 浮空連段與推擊', '阿福打上高空，小陳追擊浮空，莉姐砸到倒地；老周可把敵人推下斷崖。目標會依關卡在畫面左上角顯示。'],
     ['3. 協同、示範與道具', '自動支援預設關閉；第 1 關首次符合站位攻擊會免費示範 1 次（不扣協同格），之後手動開啟每次耗 1 格。存滿 2 格可換他、4 格可放全員連署；道具按「道具」使用。']
   ],
   0: [
-    ['1. 移動、攻擊與切目標', '藍色格子可移動；點敵人先預覽傷害，再點一次出手。可點「切目標」或按 Tab 輪換目標，按「取消／返回」可取消選招。'],
+    ['1. 移動、攻擊與切目標', '藍色格子可移動；未選招點敵人會先預覽，已選招點射程內敵人直接出手。可點「切目標」或按 Tab 輪換目標，按「取消／返回」可取消選招。'],
     ['2. 第 1 關免費協同示範', '自動支援預設關閉；第 1 關首次符合站位攻擊將自動免費示範 1 次（不扣協同格），之後手動開啟每次耗 1 格。賴經理會搶低血敵人，先保住尾刀。'],
     ['3. 結束回合與操作', '行動完按「結束行動」換下一位。手機可拖曳棋盤、兩指縮放，技能列可左右滑動。']
   ],
@@ -1745,7 +2061,7 @@ let helped = false;
 function stageGuide(n) { renderHelp(n, true); }
 async function play(n) { // 進入關卡
   try {
-    ['ttl', 'map', 'res', 'bio', 'ask', 'shareModal', 'endCard'].forEach(i => { if ($(i)) $(i).hidden = true; }); fresh(n); fx = []; mode = undo = info = quick = far = tgt = null; busy = true; resetCam(); ui(); await talk(ST.intro);
+    ['ttl', 'map', 'res', 'bio', 'ask', 'shareModal', 'endCard'].forEach(i => { if ($(i)) $(i).hidden = true; }); if (typeof XPUI !== 'undefined') XPUI.close(); fresh(n); fx = []; mode = undo = info = quick = far = tgt = null; busy = true; resetCam(); ui(); await talk(ST.intro);
     let seen = false; try { seen = localStorage.getItem('bgzj.tour.' + n) === '1'; } catch {}
     if (n <= 2 && !seen) { try { localStorage.setItem('bgzj.tour.' + n, '1'); } catch {} helped = true; stageGuide(n); await new Promise(r => helpDone = r); } await begin();
   } catch (err) {
@@ -1762,7 +2078,7 @@ function mini(c, q) { // 選關縮圖
     const c2 = 'FCLZN'.includes(v) ? '#3A86FF' : 'abcB'.includes(v) ? '#D64545' : OBJ[v] ? '#56677a' : q.box.some(b => b[0] === x && b[1] === y) ? '#B0742A' : 'megks'.includes(v) ? '#F3D44A' : ''; if (c2) Q([P(x + .2, y + .2, z), P(x + .8, y + .2, z), P(x + .8, y + .8, z), P(x + .2, y + .8, z)], c2); }
 }
 function stages() {
-  const d = done(); TYPES.zhou.skills = zhouSk(d.includes(QUIT - 1)); $('ttl').hidden = $('res').hidden = $('ask').hidden = true; if ($('shareModal')) $('shareModal').hidden = true; if ($('endCard')) $('endCard').hidden = true; busy = true;
+  const d = done(); TYPES.zhou.skills = zhouSk(d.includes(QUIT - 1)); $('ttl').hidden = $('res').hidden = $('ask').hidden = true; if ($('shareModal')) $('shareModal').hidden = true; if ($('endCard')) $('endCard').hidden = true; if (typeof XPUI !== 'undefined') XPUI.close(); busy = true;
   const crew = CREW.filter(t => t !== 'qing' || d.includes(JOIN - 1)), avg = crew.reduce((n, t) => n + lvOf(teamX(t)), 0) / crew.length; $('squad').innerHTML = crew.map(t => badge(t, teamX(t), null, t === 'nuan' && d.includes(QUIT - 1) ? '已離職' : '')).join(''); { [...$('squad').querySelectorAll('.bg')].forEach((b, i) => { b.setAttribute('role', 'button'); b.tabIndex = 0; b.setAttribute('aria-label', TYPES[crew[i]].name + '的數值'); const go = () => { const N = crew.map(t => mk(t, 'p', 0, 0)); intro(N[i], N); }; b.onclick = go; b.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } }; }); }
   $('rst').textContent = '全部重來'; $('rst').hidden = !CREW.some(teamX) && !BAG.own.length; gearBtn(); shopBtn();
   $('grid').innerHTML = STAGES.map((q, i) => `<button data-n="${i}"><img src="img/s${i + 1}.jpg" alt="" width="480" height="272" loading="lazy"><b>${i + 1}. ${q.name}</b><span class="rl">建議 Lv.${q.lv}${q.lv > avg + 1.5 ? '，現在偏難' : ''}</span><span>${q.goalText}</span><small>${q.ruleText}</small>${d.includes(i) ? '<em>已過關</em>' : ''}</button>`).join('');
@@ -1807,7 +2123,7 @@ async function begin() {
 }
 let want = null; // 重新開始：敵人或動畫進行中時，等這一步做完再重來
 function redo() {
-  const w = want; want = null; fresh(); fx = []; shake = 0; mode = undo = info = quick = far = tgt = null; goal = null; ['res', 'dlg', 'cut', 'ask', 'bio', 'loot', 'gear', 'vid', 'itm', 'shop', 'shareModal', 'endCard'].forEach(i => { if ($(i)) $(i).hidden = true; });
+  const w = want; want = null; fresh(); fx = []; shake = 0; mode = undo = info = quick = far = tgt = null; goal = null; ['res', 'dlg', 'cut', 'ask', 'bio', 'loot', 'gear', 'vid', 'itm', 'shop', 'shareModal', 'endCard'].forEach(i => { if ($(i)) $(i).hidden = true; }); if (typeof XPUI !== 'undefined') XPUI.close();
   if (w === 'title') { ui(); stages(); return; } resetCam();
   return begin();
 }

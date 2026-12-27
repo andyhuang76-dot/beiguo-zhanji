@@ -14,7 +14,7 @@
 <meta name="twitter:title" content="背鍋戰記｜週五 17:58 的職場諷刺戰棋">
 <meta name="twitter:description" content="週五 17:58 離下班還有兩分鐘，客戶說有個小地方想調整。13 關斜角辦公室戰棋，來測測你能在這間公司撐幾關。">
 <meta name="twitter:image" content="https://andyhuang76-dot.github.io/beiguo-zhanji/thumb.jpg">
-<meta name="claude:search" content="背鍋戰記試玩版：漫畫風格的職場諷刺戰棋遊戲（SRPG、戰略角色扮演）。玩家在 16×9、七層高低差的斜角辦公室棋盤上指揮五位同事，用揮尺、發射火箭、打上高空、接力追擊和推下斷崖擊退需求單與客戶，再進檢討會決定功勞和鍋歸誰。Isometric office tactics game with comic cut-ins.">
+<meta name="claude:search" content="背鍋戰記：13 關完整版漫畫風格職場諷刺戰棋遊戲（SRPG、戰略角色扮演）。玩家在斜角高低差辦公室棋盤上指揮六位同事，用揮尺、發射火箭、打上高空、接力追擊、推下斷崖與全員連署擊退需求單與主管，並結合每關主管好感度提問、團隊貢獻三段考績結算與 15 級職等養成。Isometric office tactics game with comic cut-ins.">
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet">
 <style>
 /* 冷調影印機公文風：一套固定色，日夜共用 */
@@ -103,8 +103,8 @@ canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor
 #dlg{background:linear-gradient(transparent 30%,rgba(20,25,35,.72));cursor:pointer}
 #dlg img{position:absolute;bottom:120px;left:max(6%,calc(50% - 480px));height:min(66vh,540px)}
 #dlg .r{left:auto;right:max(6%,calc(50% - 480px))}
-#dlg .bx{position:absolute;left:50%;bottom:22px;transform:translateX(-50%);width:min(960px,calc(100% - 24px));min-height:142px;background:var(--paper);border:4px solid var(--ln);padding:26px 24px 16px;font-size:clamp(18px,2.4vw,23px);font-weight:500}
-#dlg .nm{position:absolute;top:-22px;left:18px;background:var(--ink);color:#fff;padding:4px 16px;font-size:17px;font-weight:900}#dlg .nm small{font-weight:500;margin-left:8px;font-size:14px}
+#dlg .bx{position:absolute;left:50%;bottom:22px;transform:translateX(-50%);width:min(960px,calc(100% - 24px));min-height:132px;max-height:62dvh;overflow-y:auto;background:var(--paper);border:4px solid var(--ln);padding:14px 24px 16px;font-size:clamp(18px,2.4vw,23px);font-weight:500;-webkit-overflow-scrolling:touch}
+#dlg .nm{position:static;display:inline-block;margin:0 0 8px;background:var(--ink);color:#fff;padding:4px 16px;font-size:17px;font-weight:900}#dlg .nm small{font-weight:500;margin-left:8px;font-size:14px}
 #dlg .nx{position:absolute;right:16px;bottom:8px;font-size:14px;color:#AEBBC9}
 #skip{position:absolute;right:14px;top:66px}
 #ch{display:grid;gap:8px;margin-top:10px}#ch button{text-align:left;font-size:17px;padding:8px 14px}#ch button small{display:block;font-weight:500;font-size:14px;color:#AEBBC9}
@@ -185,7 +185,7 @@ header{background:var(--ink);border-bottom:3px solid var(--amber);position:relat
 #fg{border-width:2px;border-radius:0}#fg i.f{background:var(--amber)}
 /* 對話與特寫：分鏡 */
 #dlg{background:linear-gradient(rgba(24,28,34,.12),rgba(24,28,34,.74))}#dlg .bx{border-width:4px;border-radius:0}#dlg .bx::before{content:'';position:absolute;top:-24px;left:22%;width:34px;height:24px;background:var(--ink);clip-path:polygon(0 100%,100% 100%,18% 0)}#dlg .bx::after{content:'';position:absolute;top:-14px;left:calc(22% + 5px);width:22px;height:18px;background:var(--paper);clip-path:polygon(0 100%,100% 100%,18% 0)}#dlg .r~.bx::before,#dlg .r~.bx::after{left:auto;right:22%;transform:scaleX(-1)}#dlg .r~.bx::after{right:calc(22% + 5px)}
-#dlg .nm{transform:skewX(-8deg);background:var(--ink);border:2px solid var(--paper);font-size:19px;top:-26px}#dlg img{filter:drop-shadow(3px 0 0 var(--paper)) drop-shadow(-3px 0 0 var(--paper)) drop-shadow(0 -3px 0 var(--paper))}
+#dlg .nm{transform:skewX(-8deg);background:var(--ink);border:2px solid var(--paper);font-size:19px}#dlg img{filter:drop-shadow(3px 0 0 var(--paper)) drop-shadow(-3px 0 0 var(--paper)) drop-shadow(0 -3px 0 var(--paper))}
 #cut{background:rgba(24,28,34,.62)}#cut .pn{background:var(--paper);border-width:6px 0}#cut .ln{opacity:.72}#cut b{background:var(--ink);color:var(--tx);border:3px solid var(--paper);box-shadow:5px 5px 0 var(--amber);font-size:clamp(28px,6vw,64px)}
 /* 選關 */
 #map{background:var(--hat),radial-gradient(120% 80% at 50% 0,#2C343E,#2C343E)}#map .mh{border-bottom:5px solid var(--ln);padding-bottom:10px}#map .mh h2{font-size:44px;letter-spacing:.03em}#sqn button{margin:0 6px}
@@ -283,7 +283,8 @@ header{padding:2px 5px;gap:3px;min-height:36px;overflow:visible}header .sp{displ
 #team{grid-column:1;grid-row:2;gap:4px}#end{grid-column:2;grid-row:2;min-width:84px;height:48px;min-height:0;margin:0 3px 0 2px;padding:0 8px;font-size:15px;line-height:1.15}#end small{font-size:11px}
 .u{height:48px;flex:1 1 0;width:auto;min-width:0}.u span{font-size:11px;line-height:13px;border-top-width:3px}.u em{bottom:16px;height:4px}.u .tag{font-size:11px;line-height:14px;padding:0 4px}.u button.tag{height:23px;line-height:1.1;min-height:0;font-size:12px;border-width:2px}
 #sk{grid-column:1/-1;grid-row:3;display:flex;flex-wrap:nowrap;gap:5px;padding:0 3px 2px;margin:0;height:56px;min-height:56px;align-items:center;overflow-x:auto;overflow-y:hidden;-webkit-overflow-scrolling:touch;scrollbar-width:none;scroll-snap-type:x proximity}#sk::-webkit-scrollbar{display:none}
-#sk button{flex:1 0 66px;min-width:66px;height:52px;min-height:0;padding:2px 4px 3px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;font-size:12px;line-height:1.2;text-align:center;scroll-snap-align:start}#sk button::before{transform:none}#sk button img{width:22px;height:22px;margin:0;flex:none}#sk button>span{display:block;min-width:0;max-width:100%}#sk button b{display:block;font-size:11.5px;line-height:1.25;white-space:nowrap;letter-spacing:-.02em}#sk small{display:none}#sk .kl{position:absolute;right:3px;top:3px;margin:0;font-size:10px;padding:0 3px;line-height:1.3}#sk .pp{position:absolute;left:4px;top:4px;margin:0;padding:0;background:none;display:flex;flex-direction:column;gap:2px}#sk .pp u{margin:0;width:5px;height:5px}}@media(max-width:375px){#sk button{flex:1 0 64px;min-width:64px}#sk button b{font-size:11px}#sk{gap:4px}#end{min-width:76px}#stageAct button{padding:0 7px;font-size:11.5px}#tgtPrev,#tgtStep{width:30px;min-width:30px}#fg.hasDemo .demoTag{margin-left:0}#fg.hasDemo u{display:none!important}}
+#sk button{flex:1 0 66px;min-width:66px;height:52px;min-height:0;padding:2px 4px 3px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;font-size:12px;line-height:1.2;text-align:center;scroll-snap-align:start}#sk button::before{transform:none}#sk button img{width:22px;height:22px;margin:0;flex:none}#sk button>span{display:block;min-width:0;max-width:100%}#sk button b{display:block;font-size:11.5px;line-height:1.25;white-space:nowrap;letter-spacing:-.02em}#sk small{display:none}#sk .kl{position:absolute;right:3px;top:3px;margin:0;font-size:10px;padding:0 3px;line-height:1.3}#sk .pp{position:absolute;left:4px;top:4px;margin:0;padding:0;background:none;display:flex;flex-direction:column;gap:2px}#sk .pp u{margin:0;width:5px;height:5px}
+#dlg .bx{bottom:12px;padding:12px 14px 12px;min-height:108px;max-height:62dvh;font-size:17px}#dlg .nm{font-size:16px;padding:3px 12px;margin-bottom:6px}#ch{gap:6px;margin-top:8px}#ch button{font-size:15px;padding:6px 10px;min-height:40px;line-height:1.3}#ch button small{font-size:12.5px}}@media(max-width:375px){#sk button{flex:1 0 64px;min-width:64px}#sk button b{font-size:11px}#sk{gap:4px}#end{min-width:76px}#stageAct button{padding:0 7px;font-size:11.5px}#tgtPrev,#tgtStep{width:30px;min-width:30px}#fg.hasDemo .demoTag{margin-left:0}#fg.hasDemo u{display:none!important}}
 /* 桌面／平板鎖定指令列高度，避免換人、出現取消移動或敵方回合時撐動 #stage 觸發 fit() */
 @media(min-width:821px) and (min-height:501px){#who{height:28px;min-height:28px;flex-wrap:nowrap;overflow:hidden}#sk{height:116px;min-height:116px;align-content:flex-start;overflow-y:auto}}
 @media(min-width:621px) and (max-width:820px) and (min-height:501px){#who{height:28px;min-height:28px}#sk{height:112px;min-height:112px;align-content:flex-start;overflow-y:auto}}
@@ -295,20 +296,23 @@ header{padding:2px 5px;gap:3px;min-height:36px;overflow:visible}header .sp{displ
 .cardWrap img{display:block;width:100%;max-width:360px;max-height:58vh;height:auto;object-fit:contain;border-radius:2px;box-shadow:0 8px 24px rgba(0,0,0,.45)}
 #shareMsg,#endMsg{min-height:1.4em;margin:0 0 8px;color:#FFD27A;font-size:14px;font-weight:700}
 #shareModal .row,#endCard .row{justify-content:center}
+#res .resSum{grid-column:1/-1;margin:0;padding:8px 12px;background:rgba(240,165,0,.11);border:1px solid rgba(240,165,0,.42);border-radius:6px;font-size:15px;line-height:1.5;color:#F4F1EA}
+#res .resSum b{color:#FFD27A}
+#res .resSub{margin-top:8px;padding-top:8px;border-top:1px solid var(--ln)}
 </style>
 <div id="cut" class="ov" hidden><div class="pn"><div class="ln"></div><img alt=""><b></b></div></div>
 <div id="dlg" class="ov" hidden><img alt=""><div class="bx"><div class="nm"></div><div class="tx"></div><div id="ch"></div><div class="nx">點一下繼續</div></div><button id="skip">跳過對話</button></div>
 <div id="help" class="ov md" hidden><div><h2>怎麼玩</h2><div id="helpCards">
-<section><h3>1. 移動、攻擊與切目標</h3><p>藍色格子可移動並標示 AP；點敵人先預覽傷害，再點一次出手。可點下方「切目標」鈕或按 Tab 循環切換目標，按「取消／返回」取消選招。</p></section>
+<section><h3>1. 移動、攻擊與切目標</h3><p>藍色格子可移動並標示 AP；未選招點敵人會先預覽，已選招點射程內敵人直接出手。可點下方「切目標」鈕或按 Tab 切換目標，按「取消／返回」取消選招。</p></section>
 <section><h3>2. 浮空連段與推擊</h3><p>阿福打上高空，小陳追擊浮空，莉姐砸到倒地；老周可把敵人推下斷崖。目標會依關卡在畫面左上角顯示。</p></section>
 <section><h3>3. 協同、示範與道具</h3><p>自動支援預設關閉；第 1 關首次符合站位攻擊會免費示範 1 次（不扣協同格），之後手動開啟每次耗 1 格。存滿 2 格可換他、4 格可放全員連署；道具按「道具」使用。</p></section>
 </div><p class="helpMore"><b>進階：</b>賴經理會搶低血敵人的功勞；人物、裝備、寶箱與存檔可由選關頁與人物卡查看。按住招式可看範圍，右下可旋轉或還原鏡頭。</p><div class="row"><button class="go" id="hx">知道了</button><button id="hskip">跳過教學</button></div></div></div>
 <div id="map" class="ov" hidden><div class="mh"><h2>選擇場景</h2><button id="mback">回標題</button></div><div id="squad" class="bgs"></div><button id="cont" class="go" hidden></button><p id="sqn"><button id="bgear">整理裝備</button><button id="bshop">福利社</button><span id="sqt">點人物看數值。等級和裝備存在這台裝置的瀏覽器，舊關卡可以重打。</span><button id="bsave">備份進度</button><button id="rst" hidden>全部重來</button></p><div id="grid"></div></div>
 <div id="bio" class="ov md" hidden role="dialog" aria-label="人物介紹"><div><div id="bl"><img id="bpic" alt=""></div><div id="br"><div id="btx"></div><div class="row"><button class="go" id="bsw" hidden></button><button id="bpv">上一位</button><button id="bnx">下一位</button><button id="bcl">關閉</button></div></div></div></div>
 <div id="ask" class="ov md" hidden role="dialog" aria-label="重新開始"><div><h2>要重新開始嗎？</h2><p>這一場的進度和考績會清掉，這場開到的裝備也帶不走。之前的等級和裝備會留著。</p><div class="row"><button class="go" id="ry">這場重打</button><button id="rt">回選關</button><button id="rn">取消</button></div></div></div>
-<div id="res" class="ov md" hidden><div><h2></h2><p></p><div id="gro" class="bgs"></div><dl></dl><div class="row"><button class="go" id="nxt" hidden>下一關</button><button id="rshare">生成考績單圖卡</button><button id="again">再打一場</button><button id="tomap">選關</button><button id="rgear" hidden>整理裝備</button><button id="rshop">福利社</button><button id="rsave" hidden>備份進度</button></div></div></div>
+<div id="res" class="ov md" hidden><div><h2></h2><p></p><div id="gro" class="bgs"></div><dl></dl><div class="row resMain"><button class="go" id="nxt" hidden>下一關</button><button id="rxp" hidden>檢視三段經驗分配</button><button id="rshare">生成考績單圖卡</button><button id="again">再打一場</button></div><div class="row resSub"><button id="tomap">選關</button><button id="rgear" hidden>整理裝備</button><button id="rshop">福利社</button><button id="rsave" hidden>備份進度</button></div></div></div>
 <div id="shareModal" class="ov md" hidden role="dialog" aria-modal="true" aria-label="考績單圖卡"><div><h2 id="shareTitle">員工考績單圖卡</h2><div class="cardWrap"><img id="shareImg" alt="4:5 考績單圖卡預覽"></div><p id="shareMsg" role="status"></p><div class="row"><button class="go" id="shSave">分享／下載圖卡</button><button id="shDl">下載 PNG</button><button id="shClose">關閉</button></div></div></div>
-<div id="endCard" class="ov md" hidden role="dialog" aria-modal="true" aria-label="離職證明書"><div><h2>離職證明書（職稱：經理）</h2><p class="sub">全部 13 關破關！公司今天倒了，不過離職證明上，職稱寫的是「經理」。</p><div class="cardWrap"><img id="endImg" alt="離職證明書紀念圖卡"></div><p id="endMsg" role="status"></p><div class="row"><button class="go" id="endDl">下載離職證明書</button><button id="endReplay">重看結局動畫</button><button id="endMap">回選關頁</button></div></div></div>
+<div id="endCard" class="ov md" hidden role="dialog" aria-modal="true" aria-label="離職證明書"><div><h2>離職證明書（職稱：經理）</h2><p class="sub">全部 13 關破關！公司今天倒了，不過離職證明上，職稱寫的是「經理」。</p><div class="cardWrap"><img id="endImg" alt="離職證明書紀念圖卡"></div><p id="endMsg" role="status"></p><div class="row"><button class="go" id="endDl">下載離職證明書</button><button id="endXp" hidden>檢視三段經驗分配</button><button id="endReplay">重看結局動畫</button><button id="endMap">回選關頁</button></div></div></div>
 <div id="loot" class="ov md" hidden role="dialog" aria-label="撿到裝備"><div></div></div>
 <div id="gear" class="ov md" hidden role="dialog" aria-label="整理裝備"><div><div class="mh"><h2>整理裝備</h2><button class="go" id="gcl">完成</button></div><div id="gtab"></div><p id="gst"></p><div id="gls"></div></div></div>
 <div id="itm" class="ov md" hidden role="dialog" aria-label="道具"><div><div class="mh"><h2>道具</h2><button id="itx">關閉</button></div><div id="itl" class="il"></div></div></div>
@@ -322,5 +326,6 @@ header{padding:2px 5px;gap:3px;min-height:36px;overflow:visible}header .sp{displ
 <script src="game.js"></script>
 <script src="save.js"></script>
 <script src="share.js"></script>
+<script src="xpui.js"></script>
 <script src="title.js"></script>
 </body></html>

@@ -66,6 +66,15 @@ function wrapCardText(ctx, text, maxW, maxLines) {
     }
     lines.push(last);
   }
+  if (lines.length >= 2) {
+    const lastChars = [...lines[lines.length - 1]], prevChars = [...lines[lines.length - 2]];
+    const punctOnly = /^[。，、！？；：「」』…]+$/.test(lines[lines.length - 1]);
+    if ((punctOnly || lastChars.length <= 2) && prevChars.length > 4) {
+      const pull = Math.min(3, prevChars.length - 3);
+      lines[lines.length - 2] = prevChars.slice(0, prevChars.length - pull).join('');
+      lines[lines.length - 1] = prevChars.slice(prevChars.length - pull).join('') + lines[lines.length - 1];
+    }
+  }
   return lines;
 }
 
@@ -109,6 +118,12 @@ function renderShareCard(mode = 'stage', onQrLoad) {
   const limit = typeof ST !== 'undefined' && ST && ST.limit ? ST.limit : 10;
   const rank = getShareTitle(s, win);
   const quote = pickShareQuote(mode);
+  const fuXp = typeof teamX === 'function' ? teamX('fu') : 0;
+  const fuLv = typeof lvOf === 'function' ? lvOf(fuXp) : 1;
+  const fuRank = typeof rankOf === 'function' ? rankOf('fu', fuLv) : '約聘';
+  const favorVal = typeof STORY !== 'undefined' && STORY && STORY.favor != null ? Math.max(-100, Math.min(100, Math.round(+STORY.favor || 0))) : 0;
+  const favorStr = (favorVal > 0 ? '+' : '') + favorVal;
+  const careerLine = `阿福 Lv.${fuLv}（${fuRank}）　｜　主管好感度 ${favorStr}`;
 
   // 底色與公文外框（底色 #F4F1EA、外框 #1E242B、安全邊距 上下 72px / 左右 64px）
   g.fillStyle = '#F4F1EA';
@@ -183,9 +198,9 @@ function renderShareCard(mode = 'stage', onQrLoad) {
   g.fillText(rank.title, MX, 286);
 
   g.fillStyle = '#3B4552';
-  g.font = `700 26px ${FONT}`;
-  const descLines = wrapCardText(g, `「${rank.desc}」`, 645, 2);
-  descLines.forEach((ln, i) => g.fillText(ln, MX, 366 + i * 38));
+  g.font = `700 24px ${FONT}`;
+  const descLines = wrapCardText(g, `「${rank.desc}」`, 635, 2);
+  descLines.forEach((ln, i) => g.fillText(ln, MX, 356 + i * 32));
 
   // -14deg 雙框紅印章
   g.save();
@@ -211,8 +226,20 @@ function renderShareCard(mode = 'stage', onQrLoad) {
   g.fillText(rank.stamp, 0, 2);
   g.restore();
 
-  // 3. 5 項黑歷史公文表 (475 - 885)
-  const tblY = 475, tblH = 410, headH = 56, rowH = (tblH - headH) / 5;
+  // 2.5 職等與好感度摘要條 (440 - 476)
+  g.fillStyle = '#EAE5DA';
+  g.fillRect(MX, 440, RW, 36);
+  g.strokeStyle = 'rgba(30,36,43,0.35)';
+  g.lineWidth = 1.5;
+  g.strokeRect(MX, 440, RW, 36);
+  g.fillStyle = '#1E242B';
+  g.font = `700 22px ${FONT}`;
+  g.textAlign = 'left';
+  g.textBaseline = 'middle';
+  g.fillText(careerLine, MX + 20, 458);
+
+  // 3. 5 項黑歷史公文表 (488 - 886)
+  const tblY = 488, tblH = 398, headH = 54, rowH = (tblH - headH) / 5;
   g.fillStyle = '#1E242B';
   g.fillRect(MX, tblY, RW, headH);
   g.fillStyle = '#F4F1EA';
@@ -329,7 +356,7 @@ function renderShareCard(mode = 'stage', onQrLoad) {
     g.fillText('打卡上班', qrX + qrSize / 2, qrY + qrSize / 2 + 18);
   }
 
-  c._meta = { mode, title: rank.title, stamp: rank.stamp, quote, stats: s };
+  c._meta = { mode, title: rank.title, stamp: rank.stamp, quote, stats: s, fuLv, fuRank, favor: favorVal, careerLine };
   return c;
 }
 
@@ -411,6 +438,7 @@ function showEndingMemorial() {
   };
   drawInto();
   if ($('endMsg')) $('endMsg').textContent = '';
+  if ($('endXp')) $('endXp').hidden = !(typeof G !== 'undefined' && G && G.xpDist);
   modal.hidden = false;
   if ($('endDl')) $('endDl').focus({ preventScroll: true });
 }
@@ -439,6 +467,11 @@ function showEndingMemorial() {
   if (endDl) endDl.onclick = async () => {
     const r = await shareOrDownloadCard('ending', false);
     if ($('endMsg')) $('endMsg').textContent = r === 'shared' ? '已開啟系統分享。' : r === 'cancelled' ? '' : '已下載離職證明書 PNG（1080×1350）。';
+  };
+
+  const endXp = $('endXp');
+  if (endXp) endXp.onclick = () => {
+    if (typeof XPUI !== 'undefined' && typeof G !== 'undefined' && G && G.xpDist) XPUI.show(G.xpDist, { replay: true });
   };
 
   const endReplay = $('endReplay');

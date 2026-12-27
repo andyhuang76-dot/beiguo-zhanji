@@ -4,6 +4,14 @@
 const SAVE = (() => {
   const ls = (k, v) => { try { if (v === undefined) return localStorage.getItem('bgzj.' + k); v === null ? localStorage.removeItem('bgzj.' + k) : localStorage.setItem('bgzj.' + k, v); } catch {} return null; };
   const num = (v, m = 1e15) => Math.max(0, Math.min(m, Math.floor(+v || 0))), GK = Object.keys(GEAR), IK = Object.keys(ITEMS), SK = Object.keys(SLOT);
+  const FAV_OFF = 1000, clampFavor = v => Math.max(-100, Math.min(100, Math.round(+v || 0))), cleanQmask = v => (Math.floor(+v || 0) & 8191) >>> 0;
+  function cleanStory(s) {
+    if (!s || typeof s !== 'object') return {};
+    const out = { ...s };
+    if (out.favor != null) out.favor = clampFavor(out.favor);
+    if (out.qmask != null) out.qmask = cleanQmask(out.qmask);
+    return out;
+  }
   let fresh0 = !ls('t'), doc = null, state = 'wait', busyW = false, again = false, timer = 0; // state：wait 連線中、ok 存在帳號、no 只在這台裝置
   let bt = null; try { bt = JSON.parse(ls('battle') || 'null'); } catch {}
   const goodB = b => !!(b && b.v === 1 && b.g && STAGES[b.g.stage] && Array.isArray(b.g.units) && b.g.units.some(u => u.side === 'p' && u.hp > 0) && Array.isArray(b.g.map) && b.g.box && !b.g.over); if (!goodB(bt)) bt = null;
@@ -14,13 +22,23 @@ const SAVE = (() => {
   let stats = zeroStats(); try { stats = cleanStats(JSON.parse(ls('stats') || 'null')); } catch {}
   const pack = () => JSON.parse(JSON.stringify({ v: 1, r: num(ls('r')), t: num(ls('t')), team: TEAM, bag: BAG, clear: done(), next: NEXT, story: STORY, stats, battle: bt }));
   function apply(o) { // 換上一份進度，並存回瀏覽器
-    TEAM = {}; for (const c of CREW) if (o.team && o.team[c] != null) TEAM[c] = num(o.team[c], NEED[LVMAX - 1]); BAG = o.bag && typeof o.bag === 'object' ? o.bag : { own: [], eq: {}, nw: [], it: {} }; cleanBag(); NEXT = o.next && Array.isArray(o.next.tx) ? o.next : null; STORY = o.story && typeof o.story === 'object' ? o.story : {}; stats = cleanStats(o.stats); bt = goodB(o.battle) ? o.battle : null;
+    TEAM = {}; for (const c of CREW) if (o.team && o.team[c] != null) TEAM[c] = num(o.team[c], NEED[LVMAX - 1]); BAG = o.bag && typeof o.bag === 'object' ? o.bag : { own: [], eq: {}, nw: [], it: {} }; cleanBag(); NEXT = o.next && Array.isArray(o.next.tx) ? o.next : null; STORY = cleanStory(o.story); stats = cleanStats(o.stats); bt = goodB(o.battle) ? o.battle : null;
     ls('team', JSON.stringify(TEAM)); ls('bag', JSON.stringify(BAG)); ls('next', NEXT ? JSON.stringify(NEXT) : null); ls('story', JSON.stringify(STORY)); ls('stats', JSON.stringify(stats)); const cl = (Array.isArray(o.clear) ? o.clear : []).filter(n => STAGES[n]); ls('clear', JSON.stringify(cl)); if (cl.includes(0)) ls('demo.coop', '1'); ls('battle', bt ? JSON.stringify(bt) : null); ls('r', num(o.r)); ls('t', num(o.t) || Date.now());
   }
   const uni = (a, b) => [...new Set([...(Array.isArray(a) ? a : []), ...(Array.isArray(b) ? b : [])])];
+  function mergeStory(ns, ms) {
+    ns = cleanStory(ns); ms = cleanStory(ms);
+    const nq = cleanQmask(ns.qmask), mq = cleanQmask(ms.qmask), qmask = nq | mq;
+    const out = { ...ms, ...ns };
+    if (ns.favor != null && (nq || ns.favor !== 0 || ms.favor == null)) out.favor = clampFavor(ns.favor);
+    else if (ms.favor != null) out.favor = clampFavor(ms.favor);
+    else out.favor = 0;
+    out.qmask = qmask;
+    return out;
+  }
   function merge(a, b) { // a 是本機、b 是另一份
     if (num(a.r) !== num(b.r)) return num(a.r) > num(b.r) ? a : b; const [n, m] = num(b.t) > num(a.t) ? [b, a] : [a, b], team = {}; for (const c of CREW) { const v = Math.max(num((n.team || {})[c]), num((m.team || {})[c])); if (v) team[c] = v; }
-    return { ...n, team, clear: uni(n.clear, m.clear), bag: { ...(n.bag || {}), own: uni((n.bag || {}).own, (m.bag || {}).own) }, story: { ...(m.story || {}), ...(n.story || {}) }, stats: mergeStats(n.stats, m.stats) };
+    return { ...n, team, clear: uni(n.clear, m.clear), bag: { ...(n.bag || {}), own: uni((n.bag || {}).own, (m.bag || {}).own) }, story: mergeStory(n.story, m.story), stats: mergeStats(n.stats, m.stats) };
   }
   const same = (a, b) => { const k = o => JSON.stringify([o.r, o.team, o.bag, o.clear, o.next, o.story, o.stats, o.battle]); return k(a) === k(b); };
   const calmNow = () => !$('map').hidden || !$('ttl').hidden; // 不在戰鬥裡才換資料
@@ -43,11 +61,12 @@ const SAVE = (() => {
   }
   /* 進度代碼：不含戰鬥，約 80 個字 */
   const b36 = n => num(n).toString(36), un = s => { const n = parseInt(s, 36); return Number.isFinite(n) ? n : 0; }, sum = s => { let h = 7; for (const c of s) h = (h * 31 + c.charCodeAt(0)) % 46656; return h.toString(36).padStart(3, '0'); };
-  function code() { const total = statTotals(stats), s = ['BG1', CREW.map(c => b36(TEAM[c])).join('.'), b36(done().reduce((n, i) => n + 2 ** i, 0)), b36(GK.reduce((n, g, i) => n + (BAG.own.includes(g) ? 2 ** i : 0), 0)), CREW.map(c => SK.map(k => b36(GK.indexOf((BAG.eq[c] || {})[k]) + 1)).join('.')).join('.'), IK.map(i => b36(BAG.it[i])).join('.'), b36(BAG.coin), (STORY.quit ? 1 : 0) + { li: 'l', fu: 'f' }[STORY.sign] || (STORY.quit ? '1' : '0'), STAT_KEYS.map(k => b36(total[k])).join('.')].join('-'); return s + '-' + sum(s); }
+  function code() { const total = statTotals(stats), fl = (STORY.quit ? '1' : '0') + ({ li: 'l', fu: 'f' }[STORY.sign] || ''), fav = clampFavor(STORY.favor), qm = cleanQmask(STORY.qmask), p7 = [fl, b36(fav + FAV_OFF), b36(qm)].join('.'), s = ['BG1', CREW.map(c => b36(TEAM[c])).join('.'), b36(done().reduce((n, i) => n + 2 ** i, 0)), b36(GK.reduce((n, g, i) => n + (BAG.own.includes(g) ? 2 ** i : 0), 0)), CREW.map(c => SK.map(k => b36(GK.indexOf((BAG.eq[c] || {})[k]) + 1)).join('.')).join('.'), IK.map(i => b36(BAG.it[i])).join('.'), b36(BAG.coin), p7, STAT_KEYS.map(k => b36(total[k])).join('.')].join('-'); return s + '-' + sum(s); }
   function read(tx) { // 讀不懂就回傳 null，不動現在的進度
     const s = String(tx).replace(/\s+/g, '').replace(/[–—−]/g, '-').toLowerCase(), p = s.split('-'); if ((p.length !== 9 && p.length !== 10) || p[0] !== 'bg1') return null; const body = 'BG1' + s.slice(3, s.lastIndexOf('-')); if (sum(body) !== p[p.length - 1]) return null;
     const bit = (n, i) => Math.floor(n / 2 ** i) % 2 === 1, T = p[1].split('.'), E = p[4].split('.'), I = p[5].split('.'), cl = un(p[2]), ow = un(p[3]), team = {}, eq = {}, it = {}, importedStats = zeroStats(); if (p.length === 10) { STAT_KEYS.forEach((k, i) => importedStats.base[k] = un((p[8].split('.')[i] || '0'))); if (STAT_KEYS.some(k => importedStats.base[k] > 0)) importedStats.baseT = Date.now(); } CREW.forEach((c, i) => { if (un(T[i])) team[c] = un(T[i]); eq[c] = {}; SK.forEach((k, j) => { const g = GK[un(E[i * SK.length + j]) - 1]; if (g) eq[c][k] = g; }); }); IK.forEach((k, i) => it[k] = un(I[i]));
-    return { team, clear: STAGES.map((_, i) => i).filter(i => bit(cl, i)), bag: { own: GK.filter((_, i) => bit(ow, i)), eq, nw: [], it, coin: un(p[6]) }, story: { ...(p[7][0] === '1' ? { quit: 1 } : {}), ...(p[7][1] === 'l' ? { sign: 'li' } : p[7][1] === 'f' ? { sign: 'fu' } : {}) }, stats: importedStats };
+    const s7 = p[7].split('.'), f7 = s7[0] || '0', fav = s7.length >= 2 ? clampFavor(un(s7[1]) - FAV_OFF) : 0, qm = s7.length >= 3 ? cleanQmask(un(s7[2])) : 0;
+    return { team, clear: STAGES.map((_, i) => i).filter(i => bit(cl, i)), bag: { own: GK.filter((_, i) => bit(ow, i)), eq, nw: [], it, coin: un(p[6]) }, story: { ...(f7[0] === '1' ? { quit: 1 } : {}), ...(f7[1] === 'l' ? { sign: 'li' } : f7[1] === 'f' ? { sign: 'fu' } : {}), favor: fav, qmask: qm }, stats: importedStats };
   }
   function load(tx) {
     const o = read(tx); if (!o) return false; const a = pack(), cleanA = cleanStats(a.stats); if (o.stats && o.stats.baseT) { let maxT = Math.max(Date.now(), cleanA.baseT, o.stats.baseT); for (const v of Object.values(cleanA.events)) if (v.t > maxT) maxT = v.t; o.stats.baseT = maxT; } const m = merge({ ...a, t: 1 }, { ...o, r: a.r, t: 0 }), it = {}; for (const i of IK) it[i] = Math.max(num(a.bag.it[i]), num(o.bag.it[i]));
@@ -60,8 +79,8 @@ const SAVE = (() => {
   function keep() { if (!G || G.over) return; const g = { ...G, actor: null, link: null, ups: null, kr: G.kr ? G.kr.id : null }, raw = JSON.stringify({ v: 1, g }); if (raw === lastKeepRaw) return; lastKeepRaw = raw; bt = JSON.parse(raw); pendingKeep = raw; clearTimeout(keepTimer); keepTimer = setTimeout(flushKeep, 120); }
   function drop() { if (keepTimer) { clearTimeout(keepTimer); keepTimer = 0; } pendingKeep = null; lastKeepRaw = ''; if (!bt) return; bt = null; ls('battle', null); touch(); }
   function resume() {
-    if (!goodB(bt)) return; const g = JSON.parse(JSON.stringify(bt.g)); ['ttl', 'map', 'res', 'bio', 'ask', 'svd', 'shareModal', 'endCard'].forEach(i => { if ($(i)) $(i).hidden = true; }); $('dlg').hidden = true;
-    G = g; size(); TYPES.zhou.skills = zhouSk(G.stage >= QUIT); uid = Math.max(...G.units.map(u => u.id)); G.kr = G.units.find(u => u.id === g.kr) || null; for (const u of G.units) { for (const k of ['sq', 'sqT', 'sqD', 'hitT', 'gh', 'ghp', 'ght']) delete u[k]; u.rx = u.x; u.ry = u.y; u.lz = null; u.rz = u.st === 'air' ? AIR : 0; u.fade = u.hp > 0 ? 1 : 0; }
+    if (!goodB(bt)) return; const g = JSON.parse(JSON.stringify(bt.g)); ['ttl', 'map', 'res', 'bio', 'ask', 'svd', 'shareModal', 'endCard'].forEach(i => { if ($(i)) $(i).hidden = true; }); if (typeof XPUI !== 'undefined') XPUI.close(); $('dlg').hidden = true;
+    G = g; G.contrib = G.contrib || {}; size(); TYPES.zhou.skills = zhouSk(G.stage >= QUIT); uid = Math.max(...G.units.map(u => u.id)); G.kr = G.units.find(u => u.id === g.kr) || null; for (const u of G.units) { for (const k of ['sq', 'sqT', 'sqD', 'hitT', 'gh', 'ghp', 'ght']) delete u[k]; u.rx = u.x; u.ry = u.y; u.lz = null; u.rz = u.st === 'air' ? AIR : 0; u.fade = u.hp > 0 ? 1 : 0; }
     fx = []; shake = 0; mode = undo = info = quick = far = goal = null; want = null; helped = true; resetCam(); const u = cur(); if (u && u.side === 'p' && u.hp > 0) { busy = false; pick(u); } else next();
   }
   /* 畫面 */
